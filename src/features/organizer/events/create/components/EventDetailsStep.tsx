@@ -92,7 +92,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
     >
       {/* Event Title */}
       <div>
-        <label className="block text-sm font-bold text-white mb-2">
+        <label className="block text-sm font-semibold text-white mb-2">
           Event title<span className="text-amber-500">*</span>
         </label>
         <div className="relative">
@@ -104,7 +104,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
             placeholder="Input event name"
             className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3.5 pl-5 pr-16 text-sm text-white placeholder-neutral-500 outline-none focus:border-neutral-500"
           />
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-xs text-neutral-500">
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 font-sans text-xs tabular-nums text-neutral-500">
             {formData.title.length}/50
           </span>
         </div>
@@ -112,7 +112,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
 
       {/* Description with Working Toolbar */}
       <div>
-        <label className="block text-sm font-bold text-white mb-2">
+        <label className="block text-sm font-semibold text-white mb-2">
           Event description
         </label>
         <div className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-3 focus-within:border-neutral-500">
@@ -177,7 +177,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
             placeholder="Describe your event..."
             className="mt-2 w-full resize-none bg-transparent text-sm text-white placeholder-neutral-500 outline-none"
           />
-          <div className="text-right font-mono text-xs text-neutral-500">
+          <div className="text-right font-sans text-xs tabular-nums text-neutral-500">
             {formData.description.length}/1000
           </div>
         </div>
@@ -185,7 +185,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
 
       {/* Event Type Chips + Custom Creator */}
       <div>
-        <label className="block text-sm font-bold text-white mb-3">
+        <label className="block text-sm font-semibold text-white mb-3">
           Event type<span className="text-amber-500">*</span>
         </label>
         <div className="flex flex-wrap gap-2.5 items-center">
@@ -221,7 +221,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
               <button
                 type="button"
                 onClick={handleAddCustomCategory}
-                className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black"
+                className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-black"
               >
                 Add
               </button>
@@ -242,7 +242,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
       {/* Location Section with Dual Options (Manual vs Google Maps Pin) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <label className="block text-sm font-bold text-white">
+          <label className="block text-sm font-semibold text-white">
             Location<span className="text-amber-500">*</span>
           </label>
           {/* Switcher tabs */}
@@ -303,7 +303,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
                   updateForm({ streetAddress: e.target.value, city: "Pinned Location" });
                 }}
                 placeholder="Paste Google Maps link or coordinates (e.g. 7.3775, 3.9470)"
-                className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3 pl-11 pr-5 text-sm text-white placeholder-neutral-500 outline-none focus:border-neutral-500 font-mono text-xs"
+                className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3 pl-11 pr-5 font-sans text-xs tabular-nums text-white placeholder-neutral-500 outline-none focus:border-neutral-500"
               />
             </div>
             <p className="text-[11px] text-neutral-500 px-4">
@@ -333,7 +333,7 @@ export const EventDetailsStep: React.FC<Props> = ({ formData, updateForm }) => {
 
       {/* Date and Time with Native Inputs */}
       <div>
-        <label className="block text-sm font-bold text-white mb-3">
+        <label className="block text-sm font-semibold text-white mb-3">
           Date and Time<span className="text-amber-500">*</span>
         </label>
 

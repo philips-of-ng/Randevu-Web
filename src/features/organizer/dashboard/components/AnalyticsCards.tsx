@@ -34,10 +34,10 @@ export const AnalyticsCards: React.FC = () => {
           <span>Tickets sold</span>
         </div>
         <div className="mt-4">
-          <div className="flex items-baseline gap-1 text-2xl font-extrabold text-white">
-            500<span className="text-sm font-semibold text-neutral-500">/500</span>
+          <div className="flex items-baseline gap-1 font-sans text-2xl font-semibold tabular-nums text-white">
+            500<span className="text-sm font-medium tabular-nums text-neutral-500">/500</span>
           </div>
-          <span className="text-[11px] font-semibold text-emerald-400">+220 (+156%)</span>
+          <span className="text-[11px] font-semibold tabular-nums text-emerald-400">+220 (+156%)</span>
         </div>
 
         {/* Animated Neon Green Equalizer Bars */}
@@ -70,8 +70,8 @@ export const AnalyticsCards: React.FC = () => {
           <span>Revenue</span>
         </div>
         <div className="mt-4">
-          <div className="text-2xl font-extrabold text-white">$2,000</div>
-          <span className="text-[11px] font-semibold text-emerald-400">+$850 (+156%)</span>
+          <div className="font-sans text-2xl font-semibold tabular-nums text-white">$2,000</div>
+          <span className="text-[11px] font-semibold tabular-nums text-emerald-400">+$850 (+156%)</span>
         </div>
 
         {/* Animated Amber Bars */}
@@ -108,8 +108,8 @@ export const AnalyticsCards: React.FC = () => {
           <span>Page visits</span>
         </div>
         <div className="mt-4">
-          <div className="text-2xl font-extrabold text-white">368</div>
-          <span className="text-[11px] font-semibold text-rose-500">-176 (-56%)</span>
+          <div className="font-sans text-2xl font-semibold tabular-nums text-white">368</div>
+          <span className="text-[11px] font-semibold tabular-nums text-rose-500">-176 (-56%)</span>
         </div>
 
         {/* Animated Cyan Path Curve */}

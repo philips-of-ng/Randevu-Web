@@ -153,7 +153,7 @@ export const CreateEventPage: React.FC = () => {
             </div>
 
             <div className="mt-3.5 space-y-1.5">
-              <h3 className="text-sm font-bold text-white truncate">
+              <h3 className="font-sans text-sm font-semibold text-white truncate">
                 {formData.title || "Your Event Title"}
               </h3>
               <p className="text-[11px] text-neutral-400 line-clamp-2 min-h-[28px]">
@@ -177,7 +177,7 @@ export const CreateEventPage: React.FC = () => {
         </div>
 
         <div className="relative z-10 space-y-1">
-          <h3 className="text-lg font-bold tracking-tight text-white">
+          <h3 className="font-serif text-lg font-normal leading-[1.15] tracking-tight text-white">
             Publish with confidence.
           </h3>
           <p className="text-xs text-neutral-400 leading-relaxed">
@@ -253,7 +253,7 @@ export const CreateEventPage: React.FC = () => {
               type="button"
               onClick={handleNext}
               disabled={isSubmitting}
-              className="flex-[2] rounded-full bg-white py-3.5 text-center text-xs font-bold text-black transition-colors hover:bg-neutral-200 disabled:opacity-50 shadow-lg"
+              className="flex-[2] rounded-full bg-white py-3.5 text-center text-xs font-semibold text-black transition-colors hover:bg-neutral-200 disabled:opacity-50 shadow-lg"
             >
               {currentTab === "admin"
                 ? isSubmitting

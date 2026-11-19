@@ -109,7 +109,7 @@ export const OtpVerificationStepPage: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
-          className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+          className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
         >
           We just sent you a 4-digit code via SMS
         </motion.h1>
@@ -128,7 +128,7 @@ export const OtpVerificationStepPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setOtp(String(data.devOtp).slice(0, 4).split(""))}
-              className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-xs text-amber-400 hover:bg-amber-500/20 transition-colors"
+              className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-sans text-xs tabular-nums text-amber-400 hover:bg-amber-500/20 transition-colors"
             >
               Dev OTP: {String(data.devOtp)} (click to fill)
             </button>
@@ -166,7 +166,7 @@ export const OtpVerificationStepPage: React.FC = () => {
                     autoFocus={idx === 0}
                     onChange={(e) => handleChange(idx, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(idx, e)}
-                    className="h-full w-full bg-transparent text-center font-mono text-xl font-bold text-white outline-none caret-neutral-400"
+                    className="h-full w-full bg-transparent text-center font-sans text-xl font-semibold tabular-nums text-white outline-none caret-neutral-400"
                   />
                 </motion.div>
               );

@@ -21,7 +21,7 @@ export const OnboardingHeader: React.FC<OnboardingHeaderProps> = ({
         Back
       </button>
 
-      <span className="font-mono text-sm font-semibold tracking-wider text-amber-500">
+      <span className="font-sans text-sm font-semibold tracking-wider tabular-nums text-amber-500">
         {currentStep}/{totalSteps}
       </span>
     </header>

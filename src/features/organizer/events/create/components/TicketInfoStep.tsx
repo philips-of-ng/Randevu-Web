@@ -110,7 +110,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
         <p className="text-xs font-semibold text-amber-500">
           (Configure single or multiple VIP, Gold, and Platinum ticket tiers)
         </p>
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-400 border border-amber-500/20">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-400 border border-amber-500/20">
           <Percent className="h-3 w-3" /> 12% Transparent Fee
         </span>
       </div>
@@ -123,7 +123,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
             updateForm({ ticketType: "single" });
             if (tiers.length > 1) syncTiersToForm([tiers[0]]);
           }}
-          className={`rounded-full px-6 py-1.5 text-xs font-bold transition-all ${
+          className={`rounded-full px-6 py-1.5 text-xs font-semibold transition-all ${
             formData.ticketType === "single"
               ? "bg-white text-black shadow"
               : "text-neutral-400 hover:text-white"
@@ -149,7 +149,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
               ]);
             }
           }}
-          className={`rounded-full px-6 py-1.5 text-xs font-bold transition-all ${
+          className={`rounded-full px-6 py-1.5 text-xs font-semibold transition-all ${
             formData.ticketType === "multiple"
               ? "bg-white text-black shadow"
               : "text-neutral-400 hover:text-white"
@@ -175,7 +175,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
             >
               {/* Tier Header */}
               <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-                <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
+                <span className="flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-wider text-amber-400">
                   <Sparkles className="h-4 w-4" /> Tier #{index + 1}: {tier.name || "Untitled Tier"}
                 </span>
                 {formData.ticketType === "multiple" && tiers.length > 1 && (
@@ -192,7 +192,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
 
               {/* Tier Title Input */}
               <div>
-                <label className="block text-xs font-bold text-neutral-300 mb-1.5">
+                <label className="block text-xs font-semibold text-neutral-300 mb-1.5">
                   Ticket Tier Name <span className="text-amber-500">*</span>
                 </label>
                 <input
@@ -208,27 +208,27 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
               {/* Quantity, Limit & Price Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-neutral-300 mb-1.5">Quantity</label>
+                  <label className="block text-xs font-semibold text-neutral-300 mb-1.5">Quantity</label>
                   <input
                     type="number"
                     value={tier.quantity}
                     onChange={(e) => handleTierChange(tier.id, "quantity", e.target.value)}
                     placeholder="100"
-                    className="w-full rounded-full border border-neutral-800 bg-neutral-950 py-3 px-4 text-xs text-white outline-none focus:border-neutral-500 font-mono"
+                    className="w-full rounded-full border border-neutral-800 bg-neutral-950 py-3 px-4 font-sans text-xs tabular-nums text-white outline-none focus:border-neutral-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-neutral-300 mb-1.5">Order Limit</label>
+                  <label className="block text-xs font-semibold text-neutral-300 mb-1.5">Order Limit</label>
                   <input
                     type="number"
                     value={tier.orderLimit}
                     onChange={(e) => handleTierChange(tier.id, "orderLimit", e.target.value)}
                     placeholder="5"
-                    className="w-full rounded-full border border-neutral-800 bg-neutral-950 py-3 px-4 text-xs text-white outline-none focus:border-neutral-500 font-mono"
+                    className="w-full rounded-full border border-neutral-800 bg-neutral-950 py-3 px-4 font-sans text-xs tabular-nums text-white outline-none focus:border-neutral-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-neutral-300 mb-1.5">Price (USD)</label>
+                  <label className="block text-xs font-semibold text-neutral-300 mb-1.5">Price (USD)</label>
                   <div className="relative flex items-center">
                     <DollarSign className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-amber-400" />
                     <input
@@ -236,7 +236,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
                       value={tier.price}
                       onChange={(e) => handleTierChange(tier.id, "price", e.target.value)}
                       placeholder="0.00"
-                      className="w-full rounded-full border border-neutral-800 bg-neutral-950 py-3 pl-9 pr-4 text-xs font-bold text-white outline-none focus:border-neutral-500 font-mono"
+                      className="w-full rounded-full border border-neutral-800 bg-neutral-950 py-3 pl-9 pr-4 font-sans text-xs font-semibold tabular-nums text-white outline-none focus:border-neutral-500"
                     />
                   </div>
                 </div>
@@ -247,18 +247,18 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
                 <div className="rounded-2xl border border-amber-500/20 bg-black/40 p-3 grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-[10px] text-neutral-400">Platform Fee (12%)</span>
-                    <p className="font-mono font-bold text-rose-400">-${platformFee.toFixed(2)}</p>
+                    <p className="font-sans font-semibold tabular-nums text-rose-400">-${platformFee.toFixed(2)}</p>
                   </div>
                   <div>
                     <span className="text-[10px] text-neutral-400">You Take Home</span>
-                    <p className="font-mono font-bold text-emerald-400">+${organizerEarnings.toFixed(2)}</p>
+                    <p className="font-sans font-semibold tabular-nums text-emerald-400">+${organizerEarnings.toFixed(2)}</p>
                   </div>
                 </div>
               )}
 
               {/* Tier Perks & Benefits */}
               <div className="space-y-2 pt-2 border-t border-neutral-800/80">
-                <label className="block text-xs font-bold text-neutral-300">Tier Perks & Benefits</label>
+                <label className="block text-xs font-semibold text-neutral-300">Tier Perks & Benefits</label>
                 <div className="flex flex-wrap gap-2">
                   {tier.benefits.map((benefit, bIdx) => (
                     <span
@@ -294,7 +294,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
                   <button
                     type="button"
                     onClick={() => handleAddBenefitToTier(tier.id)}
-                    className="rounded-full bg-white px-4 py-2 text-xs font-bold text-black hover:bg-neutral-200"
+                    className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
                   >
                     Add
                   </button>
@@ -311,7 +311,7 @@ export const TicketInfoStep: React.FC<Props> = ({ formData, updateForm }) => {
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
           onClick={handleAddTier}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/40 py-4 text-xs font-bold text-neutral-300 hover:border-neutral-500 hover:text-white transition-colors"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/40 py-4 text-xs font-semibold text-neutral-300 hover:border-neutral-500 hover:text-white transition-colors"
         >
           <Plus className="h-4 w-4 text-amber-400" />
           <span>Add Another Ticket Tier (Gold, VVIP, etc.)</span>

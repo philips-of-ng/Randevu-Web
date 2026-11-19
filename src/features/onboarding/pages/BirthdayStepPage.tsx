@@ -104,7 +104,7 @@ export const BirthdayStepPage: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
-          className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+          className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
         >
           When is your birthday?
         </motion.h1>
@@ -123,7 +123,7 @@ export const BirthdayStepPage: React.FC = () => {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.35, delay: 0.15 }}
-            className={`flex items-center justify-center rounded-full border bg-neutral-900/60 py-3.5 px-6 font-mono text-base font-medium text-white transition-all ${
+            className={`flex items-center justify-center rounded-full border bg-neutral-900/60 py-3.5 px-6 font-sans text-base font-medium tabular-nums text-white transition-all ${
               error
                 ? "border-rose-500/80 shadow-[0_0_15px_rgba(244,63,94,0.2)]"
                 : "border-neutral-800 focus-within:border-neutral-500 focus-within:shadow-[0_0_20px_rgba(255,255,255,0.06)] focus-within:ring-1 focus-within:ring-neutral-500"

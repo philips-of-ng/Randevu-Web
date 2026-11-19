@@ -45,10 +45,10 @@ export const YourTicketsPage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+        <h1 className="font-serif text-2xl sm:text-3xl font-normal leading-[1.15] tracking-tight text-white">
           My Passes & Tickets
         </h1>
-        <p className="text-xs sm:text-sm text-neutral-400">
+        <p className="text-xs sm:text-sm font-normal tracking-wide text-neutral-400">
           Access your digital admission codes, QR passes, and event history.
         </p>
       </div>
@@ -66,8 +66,8 @@ export const YourTicketsPage: React.FC = () => {
           <div className="flex h-14 w-14 items-center justify-center rounded-full border border-neutral-800 bg-neutral-900 text-neutral-400">
             <Ticket className="h-6 w-6 stroke-[1.5]" />
           </div>
-          <h3 className="mt-4 text-sm font-bold text-white">No tickets booked yet</h3>
-          <p className="mt-1 text-xs text-neutral-500 max-w-sm">
+          <h3 className="mt-4 font-serif text-base font-normal tracking-tight text-white">No tickets booked yet</h3>
+          <p className="mt-1 text-xs font-normal tracking-wide text-neutral-500 max-w-sm">
             Explore live experiences on the discovery tab and secure your spot.
           </p>
         </motion.div>
@@ -88,10 +88,10 @@ export const YourTicketsPage: React.FC = () => {
                   )}
                 </div>
                 <div className="space-y-1">
-                  <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
+                  <span className="font-sans text-[10px] font-semibold text-amber-400 uppercase tracking-wider">
                     {tkt.ticketTier || "General Admission"}
                   </span>
-                  <h3 className="text-base font-bold text-white line-clamp-1">{tkt.event?.title || "Live Experience"}</h3>
+                  <h3 className="font-sans text-base font-semibold text-white line-clamp-1">{tkt.event?.title || "Live Experience"}</h3>
                   <div className="flex items-center gap-3 text-xs text-neutral-400">
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3 text-neutral-500" />
@@ -106,9 +106,9 @@ export const YourTicketsPage: React.FC = () => {
               </div>
 
               <div className="flex items-center justify-between w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-neutral-800 gap-4">
-                <div className="text-left sm:text-right font-mono">
-                  <p className="text-[10px] text-neutral-500">PASS CODE</p>
-                  <p className="text-xs font-bold text-neutral-200">{tkt.ticketCode || "RDV-PASS"}</p>
+                <div className="text-left sm:text-right font-sans tabular-nums">
+                  <p className="text-[10px] font-normal tracking-wider text-neutral-500">PASS CODE</p>
+                  <p className="text-xs font-semibold text-neutral-200">{tkt.ticketCode || "RDV-PASS"}</p>
                 </div>
                 <button
                   type="button"
@@ -132,14 +132,14 @@ export const YourTicketsPage: React.FC = () => {
             className="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-950 p-6 space-y-6 text-center shadow-2xl"
           >
             <div className="space-y-1">
-              <span className="text-[10px] font-mono font-bold text-rose-500 uppercase">Digital Gate Pass</span>
-              <h3 className="text-lg font-bold text-white">{selectedTicket.event?.title}</h3>
-              <p className="text-xs text-neutral-400">{selectedTicket.ticketTier}</p>
+              <span className="font-sans text-[10px] font-semibold text-rose-500 uppercase tracking-wider">Digital Gate Pass</span>
+              <h3 className="font-serif text-lg font-normal tracking-tight text-white">{selectedTicket.event?.title}</h3>
+              <p className="text-xs font-normal tracking-wide text-neutral-400">{selectedTicket.ticketTier}</p>
             </div>
 
             <div className="bg-white p-6 rounded-2xl w-48 h-48 mx-auto flex items-center justify-center shadow-inner">
               {/* Simulated QR Code Graphic */}
-              <div className="w-full h-full border-4 border-black p-2 flex flex-col justify-between font-mono text-[8px] text-black">
+              <div className="w-full h-full border-4 border-black p-2 flex flex-col justify-between font-sans text-[8px] tabular-nums text-black">
                 <div className="flex justify-between"><span>■■■</span><span>□□□</span></div>
                 <div className="text-center font-bold tracking-widest">{selectedTicket.ticketCode}</div>
                 <div className="flex justify-between"><span>□□□</span><span>■■■</span></div>
@@ -147,7 +147,7 @@ export const YourTicketsPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <p className="text-xs font-mono font-bold text-neutral-300">{selectedTicket.ticketCode}</p>
+              <p className="font-sans text-xs font-semibold tabular-nums text-neutral-300">{selectedTicket.ticketCode}</p>
               <p className="text-[10px] text-neutral-500">Present this QR code at the venue entrance for fast-track check-in.</p>
             </div>
 

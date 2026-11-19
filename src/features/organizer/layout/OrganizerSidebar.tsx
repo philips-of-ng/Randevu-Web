@@ -53,7 +53,7 @@ export const OrganizerSidebar: React.FC<Props> = ({
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 font-extrabold text-black shadow-md shadow-amber-500/20">
                 R
               </span>
-              <span className="font-serif text-xl font-extrabold tracking-tight text-white">
+              <span className="font-serif text-xl font-medium tracking-tight text-white">
                 Randevu
               </span>
             </motion.div>

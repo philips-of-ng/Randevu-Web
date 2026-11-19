@@ -80,7 +80,7 @@ export const PasswordStepPage: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
-          className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+          className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
         >
           Secure your account
         </motion.h1>

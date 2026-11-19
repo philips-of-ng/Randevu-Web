@@ -30,7 +30,7 @@ export const AppearanceStep: React.FC<Props> = ({ formData, updateForm }) => {
       transition={{ duration: 0.25 }}
       className="space-y-4"
     >
-      <label className="block text-base font-extrabold text-white">
+      <label className="block font-serif text-base font-normal tracking-tight text-white">
         Upload event flyer<span className="text-amber-500">*</span>
       </label>
 
@@ -58,7 +58,7 @@ export const AppearanceStep: React.FC<Props> = ({ formData, updateForm }) => {
             <div className="rounded-2xl p-4 text-neutral-400 group-hover:text-white transition-colors">
               <ImagePlus className="h-16 w-16 stroke-[1.2]" />
             </div>
-            <p className="mt-4 text-sm font-bold text-white">
+            <p className="mt-4 text-sm font-semibold text-white">
               Choose image from device
             </p>
             <p className="mt-1 text-[10px] text-neutral-500 tracking-wider">

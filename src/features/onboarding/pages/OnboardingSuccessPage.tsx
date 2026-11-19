@@ -146,7 +146,7 @@ export const OnboardingSuccessPage: React.FC = () => {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.4 }}
-          className="mt-8 text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+          className="mt-8 font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
         >
           {user?.username || data.username
             ? `All done, ${user?.username || data.username}!`
@@ -156,7 +156,7 @@ export const OnboardingSuccessPage: React.FC = () => {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.45 }}
-          className="mt-2 text-sm font-medium text-neutral-400"
+          className="mt-2 text-sm font-normal tracking-wide text-neutral-400"
         >
           Get Ready to Partyyyyyyyyy!
         </motion.p>
@@ -173,7 +173,7 @@ export const OnboardingSuccessPage: React.FC = () => {
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
           onClick={handleDone}
-          className="w-full rounded-full bg-white py-4 text-center text-base font-bold text-black shadow-lg transition-colors hover:bg-neutral-200"
+          className="w-full rounded-full bg-white py-4 text-center text-base font-semibold text-black shadow-lg transition-colors hover:bg-neutral-200"
         >
           Done
         </motion.button>

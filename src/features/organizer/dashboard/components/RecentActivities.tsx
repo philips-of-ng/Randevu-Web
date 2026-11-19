@@ -64,7 +64,7 @@ export const RecentActivities: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold text-white">Recent activities</h3>
+        <h3 className="font-serif text-base font-normal tracking-tight text-white">Recent activities</h3>
         <span className="text-[11px] font-semibold text-neutral-400 hover:text-white cursor-pointer transition-colors">
           View all
         </span>
@@ -96,14 +96,14 @@ export const RecentActivities: React.FC = () => {
                 {act.type === "checkin" && <Check className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400" />}
               </div>
               <div className="truncate">
-                <p className="text-xs font-bold text-white truncate">{act.title}</p>
+                <p className="text-xs font-semibold text-white truncate">{act.title}</p>
                 <p className="text-[11px] text-neutral-400 truncate">{act.subtitle}</p>
               </div>
             </div>
 
             <div className="text-right shrink-0 pl-3">
               {act.amount && (
-                <p className="text-xs font-bold text-white font-mono">{act.amount}</p>
+                <p className="font-sans text-xs font-semibold tabular-nums text-white">{act.amount}</p>
               )}
               <p className="text-[10px] text-neutral-500 whitespace-nowrap">{act.time}</p>
             </div>

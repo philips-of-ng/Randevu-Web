@@ -240,11 +240,11 @@ export const AttendeeEventDetailPage: React.FC = () => {
         <div className="lg:col-span-7 space-y-8">
           {/* Header Title & Date / Venue */}
           <div className="space-y-3 border-b border-neutral-800/80 pb-6">
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white uppercase">
+            <h1 className="font-serif text-3xl sm:text-4xl font-normal leading-[1.15] tracking-tight text-white">
               {event.title}
             </h1>
 
-            <div className="space-y-1.5 text-sm font-semibold">
+            <div className="space-y-1.5 font-sans text-sm font-normal tracking-wide">
               <div className="flex items-center gap-2 text-rose-500">
                 <Calendar className="h-4 w-4" />
                 <span>
@@ -276,7 +276,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
           <div className="rounded-3xl border border-neutral-800 bg-neutral-900/60 p-6 backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xl">
             <div>
               <p className="text-xs text-neutral-400">Starting at</p>
-              <p className="text-2xl font-extrabold text-white font-mono">
+              <p className="text-2xl font-sans font-semibold tabular-nums text-white">
                 ${lowestPrice.toFixed(2)}
               </p>
             </div>
@@ -286,7 +286,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
               <select
                 value={selectedTierId || ""}
                 onChange={(e) => setSelectedTierId(e.target.value)}
-                className="w-full rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3 text-xs font-bold text-white outline-none focus:border-neutral-600 cursor-pointer"
+                className="w-full rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3 text-xs font-medium text-white outline-none focus:border-neutral-600 cursor-pointer"
               >
                 {event.tiers?.map((tier) => (
                   <option key={tier.id} value={tier.id}>
@@ -300,7 +300,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
               type="button"
               disabled={!selectedTierId || isReserving}
               onClick={handleStartReservation}
-              className="rounded-2xl bg-cyan-500 px-6 py-3 text-xs font-extrabold text-black hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer shadow-lg shadow-cyan-500/20 uppercase tracking-wider"
+              className="rounded-2xl bg-cyan-500 px-6 py-3 text-xs font-semibold tracking-wide text-black hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer shadow-lg shadow-cyan-500/20"
             >
               {isReserving ? "Locking..." : "Buy Now"}
             </button>
@@ -308,15 +308,15 @@ export const AttendeeEventDetailPage: React.FC = () => {
 
           {/* About / Narrative Section */}
           <div className="space-y-4 pt-2">
-            <h3 className="text-lg font-bold text-white">About</h3>
-            <div className="text-xs sm:text-sm text-neutral-300 leading-relaxed space-y-4 whitespace-pre-line">
+            <h3 className="font-serif text-lg font-normal tracking-tight text-white">About</h3>
+            <div className="text-xs sm:text-sm font-normal leading-relaxed tracking-wide text-neutral-300 space-y-4 whitespace-pre-line">
               {event.description}
             </div>
           </div>
 
           {/* Detailed Event Specifications Footer */}
           <div className="space-y-3 pt-6 border-t border-neutral-800/80 text-xs">
-            <h4 className="font-bold text-white uppercase tracking-wider text-[11px] text-neutral-400">
+            <h4 className="font-sans font-semibold text-neutral-400 uppercase tracking-wider text-[11px]">
               Event Details
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-neutral-400">

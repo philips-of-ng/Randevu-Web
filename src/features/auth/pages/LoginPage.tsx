@@ -33,13 +33,12 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const user = await login({ email: trimmedEmail, password: trimmedPassword });
-      
-      // Route based on role
-      if (user?.role === "ORGANIZER") {
-        navigate("/organizer/dashboard");
+      const loggedInUser = await login({ email, password });
+
+      if (loggedInUser?.role === "ORGANIZER") {
+        navigate("/organizer/dashboard", { replace: true });
       } else {
-        navigate("/");
+        navigate("/events", { replace: true });
       }
     } catch (err: any) {
       setError(err?.message || "Invalid email or password. Please try again.");
@@ -67,7 +66,7 @@ export const LoginPage: React.FC = () => {
           <span className="text-xs font-semibold uppercase tracking-widest text-amber-500">
             Randevu Experiences
           </span>
-          <h2 className="text-2xl font-bold tracking-tight text-white xl:text-3xl">
+          <h2 className="font-serif text-2xl font-normal leading-[1.15] tracking-tight text-white xl:text-3xl">
             Welcome back. Jump right back into the vibe.
           </h2>
         </div>
@@ -85,7 +84,7 @@ export const LoginPage: React.FC = () => {
             >
               Back to Home
             </button>
-            <span className="font-serif text-xl font-bold tracking-tight text-white">
+            <span className="font-serif text-xl font-medium tracking-tight text-white">
               Randevu
             </span>
           </header>
@@ -97,7 +96,7 @@ export const LoginPage: React.FC = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, delay: 0.05 }}
-                className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+                className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
               >
                 Log in to your account
               </motion.h1>
@@ -162,7 +161,11 @@ export const LoginPage: React.FC = () => {
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="absolute right-4 text-neutral-400 hover:text-white transition-colors"
                   >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    {showPassword ? (
+                      <EyeOff className="h-5 w-5" />
+                    ) : (
+                      <Eye className="h-5 w-5" />
+                    )}
                   </button>
                 </motion.div>
 

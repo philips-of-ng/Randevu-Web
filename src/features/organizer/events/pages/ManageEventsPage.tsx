@@ -130,10 +130,10 @@ export const ManageEventsPage: React.FC = () => {
       {/* Top Banner & Quick Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+          <h2 className="font-serif text-xl sm:text-2xl font-normal leading-[1.15] tracking-tight text-white">
             My Events
           </h2>
-          <p className="mt-1 text-xs text-neutral-400">
+          <p className="mt-1 text-xs font-normal tracking-wide text-neutral-400">
             Create, monitor ticketing volumes, and manage your live listings.
           </p>
         </div>
@@ -142,7 +142,7 @@ export const ManageEventsPage: React.FC = () => {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => navigate("/organizer/events/create")}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-rose-500/20"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 px-5 py-3 text-xs font-semibold text-white shadow-lg shadow-rose-500/20"
         >
           <Plus className="h-4 w-4" />
           <span>Create New Event</span>
@@ -155,7 +155,7 @@ export const ManageEventsPage: React.FC = () => {
           <span className="text-[11px] font-medium text-neutral-400">
             Total Events
           </span>
-          <p className="mt-1 text-xl font-extrabold text-white">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-white">
             {stats.totalEvents}
           </p>
         </div>
@@ -163,7 +163,7 @@ export const ManageEventsPage: React.FC = () => {
           <span className="text-[11px] font-medium text-neutral-400">
             Live / Active
           </span>
-          <p className="mt-1 text-xl font-extrabold text-emerald-400">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-emerald-400">
             {stats.active}
           </p>
         </div>
@@ -171,7 +171,7 @@ export const ManageEventsPage: React.FC = () => {
           <span className="text-[11px] font-medium text-neutral-400">
             Tickets Distributed
           </span>
-          <p className="mt-1 text-xl font-extrabold text-white font-mono">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-white">
             {stats.totalSold}
           </p>
         </div>
@@ -179,7 +179,7 @@ export const ManageEventsPage: React.FC = () => {
           <span className="text-[11px] font-medium text-neutral-400">
             Gross Sales
           </span>
-          <p className="mt-1 text-xl font-extrabold text-amber-400 font-mono">
+          <p className="mt-1 font-sans text-xl font-semibold tabular-nums text-amber-400">
             ${stats.totalRevenue.toLocaleString()}
           </p>
         </div>
@@ -256,10 +256,10 @@ export const ManageEventsPage: React.FC = () => {
               <div className="flex h-14 w-14 items-center justify-center rounded-full border border-neutral-800 bg-neutral-900 text-neutral-400">
                 <Calendar className="h-6 w-6 stroke-[1.5]" />
               </div>
-              <h3 className="mt-4 text-sm font-bold text-white">
+              <h3 className="mt-4 font-serif text-base font-normal tracking-tight text-white">
                 No events found
               </h3>
-              <p className="mt-1 text-xs text-neutral-500 max-w-sm">
+              <p className="mt-1 text-xs font-normal tracking-wide text-neutral-500 max-w-sm">
                 Get started by creating your first event using the button above.
               </p>
             </motion.div>
@@ -315,7 +315,7 @@ export const ManageEventsPage: React.FC = () => {
                       {/* Metadata Header */}
                       <div className="mt-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <h4 className="text-base font-bold text-white line-clamp-1 group-hover:text-amber-400 transition-colors">
+                          <h4 className="font-sans text-base font-semibold text-white line-clamp-1 group-hover:text-amber-400 transition-colors">
                             {evt.title}
                           </h4>
 
@@ -395,7 +395,7 @@ export const ManageEventsPage: React.FC = () => {
                         <span className="font-semibold text-neutral-400">
                           Sales Progress
                         </span>
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-sans font-semibold tabular-nums text-white">
                           {evt.ticketsSold} / {evt.totalCapacity} ({percentSold}
                           %)
                         </span>
@@ -413,7 +413,7 @@ export const ManageEventsPage: React.FC = () => {
 
                       <div className="flex items-center justify-between pt-1 text-xs">
                         <span className="text-neutral-500">Gross Revenue</span>
-                        <span className="font-mono font-extrabold text-white">
+                        <span className="font-sans font-semibold tabular-nums text-white">
                           ${evt.revenue.toLocaleString()}
                         </span>
                       </div>

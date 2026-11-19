@@ -157,13 +157,13 @@ export const EventDetailsPage: React.FC = () => {
   if (error || !eventData) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-3 text-center">
-        <p className="text-rose-500 text-sm font-bold">
+        <p className="text-rose-500 text-sm font-semibold">
           {error || "Event not found."}
         </p>
         <button
           type="button"
           onClick={() => navigate("/organizer/events")}
-          className="rounded-full bg-white px-4 py-2 text-xs font-bold text-black"
+          className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black"
         >
           Return to Events
         </button>
@@ -215,7 +215,7 @@ export const EventDetailsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate("/organizer/events/create")}
-            className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-black hover:bg-neutral-200 transition-colors"
+            className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors"
           >
             <Edit3 className="h-3.5 w-3.5" />
             <span>Edit Event</span>
@@ -241,7 +241,7 @@ export const EventDetailsPage: React.FC = () => {
                 No Flyer Uploaded
               </div>
             )}
-            <span className="absolute top-3 left-3 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-400 backdrop-blur-md">
+            <span className="absolute top-3 left-3 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-3 py-1 text-[11px] font-semibold text-emerald-400 backdrop-blur-md">
               LIVE & ON SALE
             </span>
             <span className="absolute bottom-3 left-3 rounded-full border border-white/10 bg-black/70 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
@@ -252,10 +252,10 @@ export const EventDetailsPage: React.FC = () => {
           {/* Right: Key Event Details */}
           <div className="space-y-5 lg:col-span-7">
             <div>
-              <span className="text-xs font-mono font-semibold text-amber-500">
+              <span className="font-sans text-xs font-semibold tabular-nums text-amber-500">
                 EVENT ID: {eventId}
               </span>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              <h1 className="mt-1 font-serif text-2xl sm:text-3xl font-normal leading-[1.15] tracking-tight text-white">
                 {eventData.title}
               </h1>
             </div>
@@ -264,7 +264,7 @@ export const EventDetailsPage: React.FC = () => {
               <div className="flex items-center gap-3 rounded-2xl border border-neutral-800/80 bg-neutral-950/60 p-3">
                 <Calendar className="h-4 w-4 text-neutral-400 shrink-0" />
                 <div>
-                  <p className="font-bold text-white">
+                  <p className="font-semibold text-white">
                     {eventData.schedule?.startDate
                       ? new Date(
                           eventData.schedule.startDate,
@@ -278,7 +278,7 @@ export const EventDetailsPage: React.FC = () => {
               <div className="flex items-center gap-3 rounded-2xl border border-neutral-800/80 bg-neutral-950/60 p-3">
                 <Clock className="h-4 w-4 text-neutral-400 shrink-0" />
                 <div>
-                  <p className="font-bold text-white uppercase">
+                  <p className="font-semibold text-white">
                     {eventData.schedule?.type || "One-time"}
                   </p>
                   <p className="text-[11px] text-neutral-400">Schedule Type</p>
@@ -288,7 +288,7 @@ export const EventDetailsPage: React.FC = () => {
               <div className="flex items-start gap-3 rounded-2xl border border-neutral-800/80 bg-neutral-950/60 p-3 sm:col-span-2">
                 <MapPin className="h-4 w-4 text-neutral-400 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-white">
+                  <p className="font-semibold text-white">
                     {eventData.location?.city || "Virtual Event Location"}
                   </p>
                   <p className="text-[11px] text-neutral-400">
@@ -313,7 +313,7 @@ export const EventDetailsPage: React.FC = () => {
             <DollarSign className="h-4 w-4 text-emerald-400" />
             <span>Gross Revenue</span>
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-white font-mono">
+          <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-white">
             ${analytics?.grossRevenue?.toLocaleString() || "0"}
           </p>
           <span className="text-[10px] font-semibold text-emerald-400">
@@ -326,9 +326,9 @@ export const EventDetailsPage: React.FC = () => {
             <Ticket className="h-4 w-4 text-amber-400" />
             <span>Capacity Sold</span>
           </div>
-          <div className="mt-2 flex items-baseline gap-1 text-2xl font-extrabold text-white font-mono">
+          <div className="mt-2 flex items-baseline gap-1 font-sans text-2xl font-semibold tabular-nums text-white">
             {ticketsSold}
-            <span className="text-xs text-neutral-500 font-sans">
+            <span className="font-sans text-xs font-medium tabular-nums text-neutral-500">
               /{totalCapacity} ({percentageSold}%)
             </span>
           </div>
@@ -345,9 +345,9 @@ export const EventDetailsPage: React.FC = () => {
             <Users className="h-4 w-4 text-sky-400" />
             <span>Guests Checked-in</span>
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-white font-mono">
+          <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-white">
             {analytics?.checkInCount || 0}
-            <span className="text-xs text-neutral-500 font-sans">
+            <span className="font-sans text-xs font-medium tabular-nums text-neutral-500">
               /{ticketsSold}
             </span>
           </p>
@@ -361,7 +361,7 @@ export const EventDetailsPage: React.FC = () => {
             <TrendingUp className="h-4 w-4 text-purple-400" />
             <span>Net Payout</span>
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-400 font-mono">
+          <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-emerald-400">
             ${analytics?.netPayout?.toLocaleString() || "0"}
           </p>
           <span className="text-[10px] text-neutral-400">
@@ -373,13 +373,13 @@ export const EventDetailsPage: React.FC = () => {
       {/* Ticket Tiers Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">
+          <h2 className="font-serif text-lg font-normal tracking-tight text-white">
             Ticket Tiers & Capacities
           </h2>
           <button
             type="button"
             onClick={() => setShowTierModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-black hover:bg-neutral-200 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors"
           >
             <Plus className="h-3.5 w-3.5" /> Add Tier
           </button>
@@ -393,17 +393,17 @@ export const EventDetailsPage: React.FC = () => {
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                  <h3 className="font-sans text-sm font-semibold text-white tracking-wide">
                     {tier.title}
                   </h3>
-                  <span className="font-mono text-base font-extrabold text-amber-400">
+                  <span className="font-sans text-base font-semibold tabular-nums text-amber-400">
                     ${tier.price}
                   </span>
                 </div>
                 <div className="mt-4 space-y-1 text-xs text-neutral-400">
                   <div className="flex justify-between">
                     <span>Capacity:</span>
-                    <span className="font-mono font-bold text-white">
+                    <span className="font-sans font-semibold tabular-nums text-white">
                       {tier.quantity} seats
                     </span>
                   </div>
@@ -418,7 +418,7 @@ export const EventDetailsPage: React.FC = () => {
       <div className="rounded-3xl border border-neutral-800/80 bg-neutral-900/40 p-6 backdrop-blur-md space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white">Attendee Roster</h2>
+            <h2 className="font-serif text-lg font-normal tracking-tight text-white">Attendee Roster</h2>
             <p className="text-xs text-neutral-400">
               Live guest admissions and digital passes issued for this event.
             </p>
@@ -493,7 +493,7 @@ export const EventDetailsPage: React.FC = () => {
                     className="hover:bg-neutral-900/40 transition-colors"
                   >
                     <td className="py-3">
-                      <p className="font-bold text-white">{guest.name}</p>
+                      <p className="font-semibold text-white">{guest.name}</p>
                       <p className="text-[11px] text-neutral-400">
                         {guest.email}
                       </p>
@@ -501,7 +501,7 @@ export const EventDetailsPage: React.FC = () => {
                     <td className="py-3 text-neutral-300 font-medium">
                       {guest.ticketTier}
                     </td>
-                    <td className="py-3 font-mono font-semibold text-neutral-300">
+                    <td className="py-3 font-sans font-semibold tabular-nums text-neutral-300">
                       {guest.ticketCode || "N/A"}
                     </td>
                     <td className="py-3 text-neutral-400">
@@ -511,7 +511,7 @@ export const EventDetailsPage: React.FC = () => {
                     </td>
                     <td className="py-3 text-right">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                           guest.checkedIn
                             ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                             : "bg-amber-500/10 text-amber-400 border border-amber-500/30"
@@ -537,11 +537,11 @@ export const EventDetailsPage: React.FC = () => {
             onSubmit={handleCreateTier}
             className="w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-950 p-6 space-y-4 shadow-2xl"
           >
-            <h3 className="text-base font-bold text-white">
+            <h3 className="font-serif text-base font-normal tracking-tight text-white">
               Add New Ticket Tier
             </h3>
             <div>
-              <label className="block text-xs font-bold text-neutral-300 mb-1">
+              <label className="block text-xs font-semibold text-neutral-300 mb-1">
                 Tier Name
               </label>
               <input
@@ -555,7 +555,7 @@ export const EventDetailsPage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-neutral-300 mb-1">
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">
                   Price (USD)
                 </label>
                 <input
@@ -564,11 +564,11 @@ export const EventDetailsPage: React.FC = () => {
                   value={newTierPrice}
                   onChange={(e) => setNewTierPrice(e.target.value)}
                   placeholder="50"
-                  className="w-full rounded-full border border-neutral-800 bg-neutral-900 px-4 py-3 text-xs text-white outline-none focus:border-neutral-600 font-mono"
+                  className="w-full rounded-full border border-neutral-800 bg-neutral-900 px-4 py-3 font-sans text-xs tabular-nums text-white outline-none focus:border-neutral-600"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-300 mb-1">
+                <label className="block text-xs font-semibold text-neutral-300 mb-1">
                   Quantity
                 </label>
                 <input
@@ -577,7 +577,7 @@ export const EventDetailsPage: React.FC = () => {
                   value={newTierQty}
                   onChange={(e) => setNewTierQty(e.target.value)}
                   placeholder="100"
-                  className="w-full rounded-full border border-neutral-800 bg-neutral-900 px-4 py-3 text-xs text-white outline-none focus:border-neutral-600 font-mono"
+                  className="w-full rounded-full border border-neutral-800 bg-neutral-900 px-4 py-3 font-sans text-xs tabular-nums text-white outline-none focus:border-neutral-600"
                 />
               </div>
             </div>
@@ -591,7 +591,7 @@ export const EventDetailsPage: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-white px-5 py-2 text-xs font-bold text-black hover:bg-neutral-200"
+                className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
               >
                 Create Tier
               </button>

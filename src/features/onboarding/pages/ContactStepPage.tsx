@@ -186,7 +186,7 @@ export const ContactStepPage: React.FC = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
-          className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+          className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
         >
           How do we contact you?
         </motion.h1>
@@ -324,7 +324,7 @@ export const ContactStepPage: React.FC = () => {
                             </span>
                             <span className="truncate">{country.name}</span>
                           </div>
-                          <span className="font-mono text-neutral-500">
+                          <span className="font-sans tabular-nums text-neutral-500">
                             {country.dial}
                           </span>
                         </button>

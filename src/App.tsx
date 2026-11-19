@@ -2,7 +2,7 @@ import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { OnboardingProvider } from "./context/OnboardingContext";
 
 import LandingPage from "./features/marketing/routes/landing-page";
@@ -27,7 +27,6 @@ import DashboardPage from "./features/organizer/dashboard/pages/DashboardPage";
 import CreateEventPage from "./features/organizer/events/create/pages/CreateEventPage";
 import ManageEventsPage from "./features/organizer/events/pages/ManageEventsPage";
 import EventDetailsPage from "./features/organizer/events/pages/EventDetailsPage";
-// or ManageEventsPage / EventDetailsPage
 
 // Discovery / Attendee Feed import
 import ExploreEventsPage from "./features/discovery/pages/ExploreEventsPage";
@@ -45,16 +44,61 @@ const queryClient = new QueryClient({
   },
 });
 
+const RootRouteHandler: React.FC = () => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#09090b] text-xs font-semibold text-neutral-400">
+        Loading session...
+      </div>
+    );
+  }
+
+  if (user) {
+    return (
+      <Navigate
+        to={user.role === "ORGANIZER" ? "/organizer/dashboard" : "/events"}
+        replace
+      />
+    );
+  }
+
+  return <LandingPage />;
+};
+
+const GuestOnlyLoginRoute: React.FC = () => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#09090b] text-xs font-semibold text-neutral-400">
+        Loading session...
+      </div>
+    );
+  }
+
+  if (user) {
+    return (
+      <Navigate
+        to={user.role === "ORGANIZER" ? "/organizer/dashboard" : "/events"}
+        replace
+      />
+    );
+  }
+
+  return <LoginPage />;
+};
+
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
-            {/* Public Landing & Discovery Feed */}
-            <Route path="/" element={<LandingPage />} />
-            <Route path="/login" element={<LoginPage />} />
-
+            {/* Smart Root & Login: Automatically redirects authenticated users to their portal */}
+            <Route path="/" element={<RootRouteHandler />} />
+            <Route path="/login" element={<GuestOnlyLoginRoute />} />
 
             {/* Authenticated Attendee Portal with Navbar & Bottom Tab Bar */}
             <Route element={<AttendeeLayout />}>
@@ -63,7 +107,6 @@ export const App: React.FC = () => {
               <Route path="/tickets" element={<YourTicketsPage />} />
               <Route path="/profile" element={<YourProfilePage />} />
             </Route>
-
 
             {/* Multi-step Onboarding Flow */}
             <Route
@@ -104,7 +147,7 @@ export const App: React.FC = () => {
             </Route>
 
             {/* Fallback */}
-            <Route path="*" element={<LandingPage />} />
+            <Route path="*" element={<RootRouteHandler />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

@@ -58,10 +58,10 @@ export const PhotoStepPage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05 }}
         >
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+          <h1 className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl">
             Add a photo?
           </h1>
-          <span className="block text-2xl font-bold text-neutral-400 sm:text-3xl">
+          <span className="block font-serif text-2xl font-normal tracking-tight text-neutral-400 sm:text-3xl">
             (optional)
           </span>
           <p className="mt-2 text-sm text-neutral-400">

@@ -16,7 +16,7 @@ export const DashboardPage: React.FC = () => {
       {/* Analytics Controls Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 text-xs font-semibold text-white">
-          <span className="text-lg sm:text-xl font-extrabold text-white">Analytics</span>
+          <span className="font-serif text-lg sm:text-xl font-normal tracking-tight text-white">Analytics</span>
 
           {/* Time range selector */}
           <button
@@ -42,7 +42,7 @@ export const DashboardPage: React.FC = () => {
           type="button"
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          className="flex items-center justify-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/80 px-4 py-2 text-xs font-bold text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors"
+          className="flex items-center justify-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/80 px-4 py-2 text-xs font-semibold text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors"
         >
           <Download className="h-4 w-4" />
           <span>Download report</span>

@@ -32,9 +32,9 @@ export const OrganizerHeader: React.FC<Props> = ({ onOpenMobileSidebar }) => {
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col"
         >
-          <h1 className="text-base sm:text-xl font-bold tracking-tight text-white truncate max-w-[180px] sm:max-w-none">
+          <h1 className="font-serif text-base sm:text-xl font-normal leading-tight tracking-tight text-white truncate max-w-[180px] sm:max-w-none">
             Welcome back,{" "}
-            <span className="font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-200 to-neutral-400">
+            <span className="font-normal text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-200 to-neutral-400">
               {displayName.split(" ")[0]}
             </span>
           </h1>
@@ -61,7 +61,7 @@ export const OrganizerHeader: React.FC<Props> = ({ onOpenMobileSidebar }) => {
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
           onClick={() => navigate("/organizer/events/create")}
-          className="hidden sm:inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-red-500/20"
+          className="hidden sm:inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-red-500/20"
         >
           <Plus className="h-4 w-4" />
           <span>New Event</span>
@@ -80,7 +80,7 @@ export const OrganizerHeader: React.FC<Props> = ({ onOpenMobileSidebar }) => {
               className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-cover"
             />
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-bold leading-tight text-white truncate max-w-[110px]">
+              <span className="text-xs font-semibold leading-tight text-white truncate max-w-[110px]">
                 {displayName}
               </span>
               <span className="text-[10px] font-medium text-neutral-400">

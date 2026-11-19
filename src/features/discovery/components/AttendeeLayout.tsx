@@ -25,7 +25,7 @@ export const AttendeeLayout: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div 
             onClick={() => navigate("/events")}
-            className="flex items-center gap-2 cursor-pointer font-extrabold tracking-tight text-lg"
+            className="flex items-center gap-2 cursor-pointer font-serif font-medium tracking-tight text-lg"
           >
             <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-rose-500/20">
               R

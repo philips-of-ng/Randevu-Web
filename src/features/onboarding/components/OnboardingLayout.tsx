@@ -30,7 +30,7 @@ export const OnboardingLayout: React.FC = () => {
           <span className="text-xs font-semibold uppercase tracking-widest text-amber-500">
             Randevu Experiences
           </span>
-          <h2 className="text-2xl font-bold tracking-tight text-white xl:text-3xl">
+          <h2 className="font-serif text-2xl font-normal leading-[1.15] tracking-tight text-white xl:text-3xl">
             Never miss the best parties, underground raves, and exclusive vibes.
           </h2>
         </div>

@@ -26,7 +26,7 @@ export const TicketSalesBreakdown: React.FC = () => {
       className="h-full rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-5 sm:p-6 shadow-xl backdrop-blur-md flex flex-col justify-between"
     >
       <div>
-        <h3 className="text-base font-bold text-white mb-5">Tickets sales</h3>
+        <h3 className="mb-5 font-serif text-base font-normal tracking-tight text-white">Tickets sales</h3>
 
         <div className="space-y-3.5">
           {SALES.map((item, idx) => (
@@ -46,7 +46,7 @@ export const TicketSalesBreakdown: React.FC = () => {
                 </div>
                 <span className="text-xs font-semibold text-neutral-200">{item.tier}</span>
               </div>
-              <span className="font-mono text-xs font-bold text-white">{item.sold} sold</span>
+              <span className="font-sans text-xs font-semibold tabular-nums text-white">{item.sold} sold</span>
             </motion.div>
           ))}
         </div>
@@ -54,7 +54,7 @@ export const TicketSalesBreakdown: React.FC = () => {
 
       <div className="mt-6 rounded-xl border border-neutral-800/80 bg-neutral-950/60 p-3.5 text-center">
         <span className="text-[11px] text-neutral-400">Total volume distributed:</span>
-        <p className="text-lg font-extrabold text-white font-mono mt-0.5">500 Passes</p>
+        <p className="mt-0.5 font-sans text-lg font-semibold tabular-nums text-white">500 Passes</p>
       </div>
     </motion.div>
   );
