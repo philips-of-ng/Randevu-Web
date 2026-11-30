@@ -1,84 +1,121 @@
-import React from 'react';
+import React, { useRef, useState } from "react";
+import { MapPin, Calendar, X } from "lucide-react";
 
 interface EventFiltersProps {
   locationValue: string;
+  onLocationChange: (val: string) => void;
   onClearLocation: () => void;
   dateValue: string;
   onDateChange: (newDate: string) => void;
 }
 
+const SUGGESTED_LOCATIONS = ["Ibadan", "Lagos", "Abuja", "Virtual"];
+
 export const EventFilters: React.FC<EventFiltersProps> = ({
   locationValue,
+  onLocationChange,
   onClearLocation,
   dateValue,
   onDateChange,
 }) => {
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const normalizedDateInputValue =
+    dateValue && dateValue !== "Select Date" && dateValue !== "All Dates"
+      ? dateValue
+      : "";
+
+  const openDatePicker = () => {
+    const el = dateInputRef.current;
+    if (!el) return;
+    el.focus();
+    if (typeof (el as any).showPicker === "function") {
+      try {
+        (el as any).showPicker();
+      } catch {
+        // Fallback to native click behavior
+      }
+    }
+  };
+
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3">
-      {/* Location Filter Pill */}
-      <div className="inline-flex items-center gap-2.5 rounded-full border border-neutral-800 bg-[#141416]/90 px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-sm transition hover:border-neutral-700">
-        {/* Pin Icon */}
-        <div className="flex items-center justify-center rounded-full bg-neutral-800/80 p-1 text-neutral-400">
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <circle cx="12" cy="10" r="3" />
-            <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
-          </svg>
-        </div>
-
-        <span>{locationValue || 'All Locations'}</span>
-
-        {/* Clear Action (x) */}
+    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+      {/* Location Input */}
+      <div className="relative flex-1 sm:w-56">
+        <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+        <input
+          type="text"
+          value={locationValue}
+          onFocus={() => setShowSuggestions(true)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+          onChange={(e) => onLocationChange(e.target.value)}
+          placeholder="Type location (e.g. Ibadan)"
+          className="w-full rounded-2xl border border-neutral-800 bg-[#141416] py-2.5 pl-10 pr-8 text-xs font-medium text-white placeholder-neutral-500 outline-none focus:border-neutral-600 transition-colors"
+        />
         {locationValue && (
           <button
             type="button"
-            onClick={onClearLocation}
-            className="ml-1 text-neutral-400 hover:text-white transition-colors cursor-pointer"
-            aria-label="Clear location filter"
+            onClick={() => {
+              onClearLocation();
+              onLocationChange("");
+            }}
+            aria-label="Clear location"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white transition-colors cursor-pointer"
           >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <X className="h-3.5 w-3.5" />
           </button>
+        )}
+
+        {showSuggestions && !locationValue && (
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 flex flex-wrap gap-1.5 rounded-2xl border border-neutral-800 bg-[#141416] p-2.5 shadow-xl">
+            {SUGGESTED_LOCATIONS.map((city) => (
+              <button
+                key={city}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onLocationChange(city);
+                  setShowSuggestions(false);
+                }}
+                className="rounded-full border border-neutral-800 bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
+              >
+                {city}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
-      {/* Date Filter Pill */}
-      <label className="relative inline-flex items-center gap-2.5 rounded-full border border-neutral-800 bg-[#141416]/90 px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-sm transition hover:border-neutral-700 cursor-pointer">
-        {/* Calendar Icon */}
-        <div className="flex items-center justify-center rounded-full bg-neutral-800/80 p-1 text-neutral-400">
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-            <line x1="16" y1="2" x2="16" y2="6" />
-            <line x1="8" y1="2" x2="8" y2="6" />
-            <line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
-        </div>
-
-        <span>{dateValue}</span>
-
-        {/* Vertical Up/Down Arrows */}
-        <div className="flex flex-col text-neutral-400 -space-y-1">
-          <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-            <polyline points="18 15 12 9 6 15" />
-          </svg>
-          <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </div>
-
-        {/* Hidden Native Date Input Overlaid for Easy Selection */}
+      {/* Full-Area Clickable Date Input */}
+      <div
+        onClick={openDatePicker}
+        className="relative flex-1 sm:w-48 flex items-center rounded-2xl border border-neutral-800 bg-[#141416] px-3.5 py-2.5 text-xs font-medium text-white hover:border-neutral-700 focus-within:border-neutral-600 transition-colors cursor-pointer"
+      >
+        <Calendar className="pointer-events-none mr-2.5 h-4 w-4 shrink-0 text-rose-400" />
         <input
+          ref={dateInputRef}
           type="date"
-          className="absolute inset-0 opacity-0 cursor-pointer"
-          onChange={(e) => {
-            if (e.target.value) {
-              // Convert "YYYY-MM-DD" to "DD/MM/YYYY" format seen in design
-              const [y, m, d] = e.target.value.split('-');
-              onDateChange(`${d}/${m}/${y}`);
-            }
-          }}
+          value={normalizedDateInputValue}
+          onChange={(e) =>
+            onDateChange(e.target.value ? e.target.value : "Select Date")
+          }
+          className="w-full bg-transparent text-xs font-medium text-white outline-none cursor-pointer [color-scheme:dark]"
         />
-      </label>
+        {normalizedDateInputValue && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDateChange("Select Date");
+            }}
+            aria-label="Clear date"
+            className="ml-1.5 rounded-full p-1 text-neutral-400 hover:bg-neutral-800 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
     </div>
   );
 };

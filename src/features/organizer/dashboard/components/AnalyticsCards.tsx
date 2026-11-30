@@ -2,6 +2,21 @@ import React from "react";
 import { Ticket, DollarSign, Eye } from "lucide-react";
 import { motion } from "framer-motion";
 
+export interface AnalyticsMetrics {
+  ticketsSold: number;
+  totalCapacity: number;
+  ticketsSoldDelta?: string | null;
+  totalRevenue: number;
+  revenueDelta?: string | null;
+  pageVisits: number;
+  pageVisitsDelta?: string | null;
+}
+
+interface AnalyticsCardsProps {
+  metrics: AnalyticsMetrics;
+  isLoading?: boolean;
+}
+
 const containerVariants = {
   hidden: { opacity: 0 },
   show: {
@@ -12,10 +27,33 @@ const containerVariants = {
 
 const cardVariants = {
   hidden: { opacity: 0, y: 15 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const },
+  },
 };
 
-export const AnalyticsCards: React.FC = () => {
+export const AnalyticsCards: React.FC<AnalyticsCardsProps> = ({
+  metrics,
+  isLoading = false,
+}) => {
+  const soldRatio =
+    metrics.totalCapacity > 0
+      ? Math.min(1, metrics.ticketsSold / metrics.totalCapacity)
+      : 0;
+
+  const ticketBars = [20, 32, 40, 28, 44, 38, 48, 42, 44, 40, 48, 44].map(
+    (h) => Math.max(8, Math.round(h * (soldRatio > 0 ? Math.max(0.35, soldRatio) : 0.25))),
+  );
+
+  const revenueBars = [16, 24, 32, 28, 38, 36, 44, 38, 34, 30, 24, 18].map(
+    (h) =>
+      metrics.totalRevenue > 0
+        ? h
+        : Math.max(8, Math.round(h * 0.25)),
+  );
+
   return (
     <motion.div
       variants={containerVariants}
@@ -35,14 +73,19 @@ export const AnalyticsCards: React.FC = () => {
         </div>
         <div className="mt-4">
           <div className="flex items-baseline gap-1 font-sans text-2xl font-semibold tabular-nums text-white">
-            500<span className="text-sm font-medium tabular-nums text-neutral-500">/500</span>
+            {isLoading ? "—" : metrics.ticketsSold.toLocaleString()}
+            <span className="text-sm font-medium tabular-nums text-neutral-500">
+              /{isLoading ? "—" : metrics.totalCapacity.toLocaleString()}
+            </span>
           </div>
-          <span className="text-[11px] font-semibold tabular-nums text-emerald-400">+220 (+156%)</span>
+          <span className="text-[11px] font-semibold tabular-nums text-emerald-400">
+            {metrics.ticketsSoldDelta || `${Math.round(soldRatio * 100)}% sold`}
+          </span>
         </div>
 
         {/* Animated Neon Green Equalizer Bars */}
         <div className="mt-6 flex h-14 items-end gap-1.5 overflow-hidden">
-          {[20, 32, 40, 28, 44, 38, 48, 42, 44, 40, 48, 44].map((height, i) => (
+          {ticketBars.map((height, i) => (
             <motion.div
               key={i}
               initial={{ height: 0 }}
@@ -70,13 +113,17 @@ export const AnalyticsCards: React.FC = () => {
           <span>Revenue</span>
         </div>
         <div className="mt-4">
-          <div className="font-sans text-2xl font-semibold tabular-nums text-white">$2,000</div>
-          <span className="text-[11px] font-semibold tabular-nums text-emerald-400">+$850 (+156%)</span>
+          <div className="font-sans text-2xl font-semibold tabular-nums text-white">
+            {isLoading ? "—" : `$${metrics.totalRevenue.toLocaleString()}`}
+          </div>
+          <span className="text-[11px] font-semibold tabular-nums text-emerald-400">
+            {metrics.revenueDelta || "Live settled sales"}
+          </span>
         </div>
 
         {/* Animated Amber Bars */}
         <div className="mt-6 flex h-14 items-end gap-1.5 overflow-hidden">
-          {[16, 24, 32, 28, 38, 36, 44, 38, 34, 30, 24, 18].map((height, i) => (
+          {revenueBars.map((height, i) => (
             <motion.div
               key={i}
               initial={{ height: 0 }}
@@ -108,13 +155,21 @@ export const AnalyticsCards: React.FC = () => {
           <span>Page visits</span>
         </div>
         <div className="mt-4">
-          <div className="font-sans text-2xl font-semibold tabular-nums text-white">368</div>
-          <span className="text-[11px] font-semibold tabular-nums text-rose-500">-176 (-56%)</span>
+          <div className="font-sans text-2xl font-semibold tabular-nums text-white">
+            {isLoading ? "—" : metrics.pageVisits.toLocaleString()}
+          </div>
+          <span className="text-[11px] font-semibold tabular-nums text-cyan-400">
+            {metrics.pageVisitsDelta || "Event page views"}
+          </span>
         </div>
 
         {/* Animated Cyan Path Curve */}
         <div className="mt-6 flex h-14 w-full items-center">
-          <svg viewBox="0 0 200 60" className="h-full w-full overflow-visible" fill="none">
+          <svg
+            viewBox="0 0 200 60"
+            className="h-full w-full overflow-visible"
+            fill="none"
+          >
             <motion.path
               d="M0 45 C 30 45, 40 25, 60 40 C 80 55, 90 50, 110 40 C 130 30, 140 10, 160 20 C 180 30, 190 45, 200 45"
               stroke="#06b6d4"
@@ -122,7 +177,11 @@ export const AnalyticsCards: React.FC = () => {
               strokeLinecap="round"
               initial={{ pathLength: 0, opacity: 0 }}
               animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ duration: 1.2, ease: [0.65, 0, 0.35, 1], delay: 0.2 }}
+              transition={{
+                duration: 1.2,
+                ease: [0.65, 0, 0.35, 1],
+                delay: 0.2,
+              }}
               className="drop-shadow-[0_0_10px_rgba(6,182,212,0.8)]"
             />
           </svg>

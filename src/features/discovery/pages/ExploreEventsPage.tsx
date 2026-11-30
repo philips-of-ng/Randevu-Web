@@ -7,13 +7,22 @@ import EventFilters from "../components/EventFilters";
 import EventCard from "../components/EventCard";
 import ExploreHeroCarousel from "../components/ExploreHeroCarousel";
 import EventHorizontalRow from "../components/EventsHorizontalRow";
+import { normalizeBackendEvent } from "../utils/normalizeEvent";
 
 interface PublicEvent {
   id: string;
+  _id?: string;
   title: string;
   description: string;
   eventType: string;
   flyerUrl?: string;
+  bannerUrl?: string;
+  city?: string;
+  venue?: string;
+  address?: string;
+  isVirtual?: boolean;
+  startDate?: string;
+  endDate?: string;
   location?: {
     city: string;
     streetAddress: string;
@@ -21,6 +30,7 @@ interface PublicEvent {
   };
   schedule?: {
     startDate: string;
+    endDate?: string;
     type: string;
   };
   status?: string;
@@ -38,6 +48,15 @@ const cardVariants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.3 } },
 };
 
+const toLocalDayKey = (dateInput: string | Date): string | null => {
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return null;
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 export const ExploreEventsPage: React.FC = () => {
   const navigate = useNavigate();
   const [events, setEvents] = useState<PublicEvent[]>([]);
@@ -52,8 +71,14 @@ export const ExploreEventsPage: React.FC = () => {
 
   // Instant Search Dropdown States
   const [isSearching, setIsSearching] = useState(false);
-  const [activeTab, setActiveTab] = useState<"All" | "Events" | "Organizers" | "Creators">("All");
-  const [searchResults, setSearchResults] = useState<{ events: any[]; organizers: any[]; creators: any[] }>({
+  const [activeTab, setActiveTab] = useState<
+    "All" | "Events" | "Organizers" | "Creators"
+  >("All");
+  const [searchResults, setSearchResults] = useState<{
+    events: any[];
+    organizers: any[];
+    creators: any[];
+  }>({
     events: [],
     organizers: [],
     creators: [],
@@ -69,12 +94,14 @@ export const ExploreEventsPage: React.FC = () => {
         const response = await apiClient.get("/events");
         const rawData =
           response.data.events || response.data.data || response.data || [];
-        setEvents(Array.isArray(rawData) ? rawData : []);
+        setEvents(
+          Array.isArray(rawData) ? rawData.map(normalizeBackendEvent) : [],
+        );
       } catch (err) {
         console.error("Failed to fetch database events:", err);
         setError("Could not load events from database.");
       } finally {
-        setIsLoading(false); // ALWAYS clears loading
+        setIsLoading(false);
       }
     };
 
@@ -94,18 +121,20 @@ export const ExploreEventsPage: React.FC = () => {
 
     const timer = setTimeout(async () => {
       try {
-        // Queries backend live search endpoint: GET /search?q=...
-        const response = await apiClient.get(`/search?q=${encodeURIComponent(query)}`);
+        const response = await apiClient.get(
+          `/search?q=${encodeURIComponent(query)}`,
+        );
         setSearchResults({
           events: response.data.events || [],
           organizers: response.data.organizers || [],
           creators: response.data.creators || [],
         });
-      } catch (err) {
-        // Fallback to filtering local events if search endpoint isn't built yet
+      } catch {
         const queryLower = query.toLowerCase();
         setSearchResults({
-          events: events.filter(e => e.title?.toLowerCase().includes(queryLower)),
+          events: events.filter((e) =>
+            e.title?.toLowerCase().includes(queryLower),
+          ),
           organizers: [],
           creators: [],
         });
@@ -118,7 +147,10 @@ export const ExploreEventsPage: React.FC = () => {
   // Close search dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
         setIsSearching(false);
       }
     };
@@ -132,28 +164,93 @@ export const ExploreEventsPage: React.FC = () => {
   }, [events]);
 
   const filteredEvents = useMemo(() => {
+    const locQuery = locationFilter.trim().toLowerCase();
+    const searchLower = searchQuery.trim().toLowerCase();
+
     return events.filter((evt) => {
       const matchesCategory =
         selectedCategory === "All" || evt.eventType === selectedCategory;
+
       const matchesSearch =
-        evt.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        evt.description?.toLowerCase().includes(searchQuery.toLowerCase());
-      const eventCity = evt.location?.city || (evt.location?.isVirtual ? "Virtual Event" : "");
+        !searchLower ||
+        evt.title?.toLowerCase().includes(searchLower) ||
+        evt.description?.toLowerCase().includes(searchLower);
+
+      const isVirtual = Boolean(evt.isVirtual ?? evt.location?.isVirtual);
+      const locationHaystack = [
+        evt.city,
+        evt.location?.city,
+        evt.venue,
+        evt.address,
+        evt.location?.streetAddress,
+        isVirtual ? "virtual online" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
       const matchesLocation =
-        !locationFilter ||
-        locationFilter === "All Locations" ||
-        eventCity.toLowerCase().includes(locationFilter.toLowerCase());
-      const matchesDate =
-        dateFilter === "Select Date" ||
-        (evt.schedule?.startDate &&
-          new Date(evt.schedule.startDate).toLocaleDateString() === dateFilter);
+        !locQuery ||
+        locQuery === "all locations" ||
+        locQuery === "all" ||
+        locationHaystack.includes(locQuery);
+
+      const rawStart = evt.startDate || evt.schedule?.startDate;
+      let matchesDate = true;
+
+      if (
+        dateFilter &&
+        dateFilter !== "Select Date" &&
+        dateFilter !== "All Dates"
+      ) {
+        if (!rawStart) {
+          matchesDate = false;
+        } else {
+          const parsedEventDate = new Date(rawStart);
+          const localEventKey = toLocalDayKey(parsedEventDate);
+          const utcEventKey = Number.isNaN(parsedEventDate.getTime())
+            ? null
+            : parsedEventDate.toISOString().slice(0, 10);
+
+          const lowerFilter = dateFilter.trim().toLowerCase();
+          const now = new Date();
+          const tomorrow = new Date(now);
+          tomorrow.setDate(now.getDate() + 1);
+
+          const targetDayKey =
+            lowerFilter === "today"
+              ? toLocalDayKey(now)
+              : lowerFilter === "tomorrow"
+                ? toLocalDayKey(tomorrow)
+                : /^\d{4}-\d{2}-\d{2}/.test(dateFilter.trim())
+                  ? dateFilter.trim().slice(0, 10)
+                  : toLocalDayKey(dateFilter);
+
+          if (targetDayKey) {
+            matchesDate =
+              localEventKey === targetDayKey || utcEventKey === targetDayKey;
+          } else if (!Number.isNaN(parsedEventDate.getTime())) {
+            matchesDate =
+              parsedEventDate.toLocaleDateString() === dateFilter ||
+              parsedEventDate.toLocaleDateString("en-US", {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              }) === dateFilter;
+          } else {
+            matchesDate = false;
+          }
+        }
+      }
 
       return matchesCategory && matchesSearch && matchesLocation && matchesDate;
     });
   }, [events, selectedCategory, searchQuery, locationFilter, dateFilter]);
 
   const totalResultsCount =
-    searchResults.events.length + searchResults.organizers.length + searchResults.creators.length;
+    searchResults.events.length +
+    searchResults.organizers.length +
+    searchResults.creators.length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
@@ -170,6 +267,7 @@ export const ExploreEventsPage: React.FC = () => {
 
           <EventFilters
             locationValue={locationFilter}
+            onLocationChange={(val) => setLocationFilter(val)}
             onClearLocation={() => setLocationFilter("")}
             dateValue={dateFilter}
             onDateChange={(newDate) => setDateFilter(newDate)}
@@ -216,7 +314,9 @@ export const ExploreEventsPage: React.FC = () => {
                     type="button"
                     onClick={() => setActiveTab("All")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                      activeTab === "All" ? "bg-white text-black" : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
+                      activeTab === "All"
+                        ? "bg-white text-black"
+                        : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
                     All {totalResultsCount}
@@ -225,7 +325,9 @@ export const ExploreEventsPage: React.FC = () => {
                     type="button"
                     onClick={() => setActiveTab("Events")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                      activeTab === "Events" ? "bg-white text-black" : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
+                      activeTab === "Events"
+                        ? "bg-white text-black"
+                        : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
                     Events {searchResults.events.length}
@@ -234,7 +336,9 @@ export const ExploreEventsPage: React.FC = () => {
                     type="button"
                     onClick={() => setActiveTab("Organizers")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                      activeTab === "Organizers" ? "bg-white text-black" : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
+                      activeTab === "Organizers"
+                        ? "bg-white text-black"
+                        : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
                     Organizers {searchResults.organizers.length}
@@ -243,7 +347,9 @@ export const ExploreEventsPage: React.FC = () => {
                     type="button"
                     onClick={() => setActiveTab("Creators")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
-                      activeTab === "Creators" ? "bg-white text-black" : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
+                      activeTab === "Creators"
+                        ? "bg-white text-black"
+                        : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
                     Creators {searchResults.creators.length}
@@ -257,39 +363,48 @@ export const ExploreEventsPage: React.FC = () => {
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      {(activeTab === "All" || activeTab === "Events") && searchResults.events.length > 0 && (
-                        <div className="space-y-3">
-                          <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider">
-                            Events ({searchResults.events.length})
+                      {(activeTab === "All" || activeTab === "Events") &&
+                        searchResults.events.length > 0 && (
+                          <div className="space-y-3">
+                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider">
+                              Events ({searchResults.events.length})
+                            </div>
+                            <div className="space-y-2">
+                              {searchResults.events.slice(0, 4).map((evt) => {
+                                const evtId = evt.id || evt._id;
+                                return (
+                                  <div
+                                    key={evtId}
+                                    onClick={() => {
+                                      setIsSearching(false);
+                                      navigate(`/events/${evtId}`);
+                                    }}
+                                    className="flex items-center gap-3 p-2 rounded-2xl hover:bg-neutral-900/80 cursor-pointer transition-colors group"
+                                  >
+                                    <img
+                                      src={
+                                        evt.flyerUrl ||
+                                        "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=200&auto=format&fit=crop&q=80"
+                                      }
+                                      alt={evt.title}
+                                      className="h-10 w-10 rounded-xl object-cover shrink-0 border border-neutral-800"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <h4 className="text-xs font-bold text-white truncate group-hover:text-amber-400 transition-colors">
+                                        {evt.title}
+                                      </h4>
+                                      <p className="text-[11px] text-neutral-400 truncate">
+                                        {evt.city ||
+                                          evt.location?.city ||
+                                          "Ibadan"}
+                                      </p>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            {searchResults.events.slice(0, 4).map((evt) => (
-                              <div
-                                key={evt.id || evt._id}
-                                onClick={() => {
-                                  setIsSearching(false);
-                                  navigate(`/events/${evt.id || evt._id}`);
-                                }}
-                                className="flex items-center gap-3 p-2 rounded-2xl hover:bg-neutral-900/80 cursor-pointer transition-colors group"
-                              >
-                                <img
-                                  src={evt.flyerUrl || "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=200&auto=format&fit=crop&q=80"}
-                                  alt={evt.title}
-                                  className="h-10 w-10 rounded-xl object-cover shrink-0 border border-neutral-800"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <h4 className="text-xs font-bold text-white truncate group-hover:text-amber-400 transition-colors">
-                                    {evt.title}
-                                  </h4>
-                                  <p className="text-[11px] text-neutral-400 truncate">
-                                    {evt.location?.city || "Ibadan"}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                        )}
                     </div>
                   )}
                 </div>
@@ -365,29 +480,45 @@ export const ExploreEventsPage: React.FC = () => {
               variants={containerVariants}
               initial="hidden"
               animate="show"
-              className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+              className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
             >
               {filteredEvents.map((evt) => {
+                const evtId = evt.id || evt._id;
+                const startDateVal = evt.startDate || evt.schedule?.startDate;
+                const cityVal =
+                  evt.city ||
+                  evt.location?.city ||
+                  (evt.isVirtual || evt.location?.isVirtual
+                    ? "Virtual"
+                    : "Ibadan");
+
                 const cardProps = {
-                  id: evt.id || evt._id,
+                  id: evtId,
                   title: evt.title,
-                  date: evt.schedule?.startDate
-                    ? new Date(evt.schedule.startDate).toLocaleDateString("en-US", {
+                  date: startDateVal
+                    ? new Date(startDateVal).toLocaleDateString("en-US", {
                         weekday: "short",
                         month: "short",
                         day: "numeric",
                       })
                     : "Date TBA",
-                  location: evt.location?.city || "Ibadan",
-                  image: evt.flyerUrl || "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80",
+                  location: cityVal,
+                  image:
+                    evt.flyerUrl ||
+                    evt.bannerUrl ||
+                    "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80",
                   status: "LIVE" as const,
                 };
 
                 return (
-                  <motion.div key={evt.id || evt._id} variants={cardVariants}>
+                  <motion.div
+                    key={evtId}
+                    variants={cardVariants}
+                    className="min-w-0"
+                  >
                     <EventCard
                       event={cardProps}
-                      onClick={() => navigate(`/events/${evt.id || evt._id}`)}
+                      onClick={() => navigate(`/events/${evtId}`)}
                     />
                   </motion.div>
                 );

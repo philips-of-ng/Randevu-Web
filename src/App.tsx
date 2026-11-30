@@ -34,6 +34,7 @@ import AttendeeLayout from "./features/discovery/components/AttendeeLayout";
 import YourTicketsPage from "./features/discovery/pages/YourTicketsPage";
 import YourProfilePage from "./features/discovery/pages/YourProfilePage";
 import AttendeeEventDetailPage from "./features/discovery/pages/AttendeeEventDetailPage";
+import CheckoutPage from "./features/discovery/pages/CheckoutPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -106,6 +107,8 @@ export const App: React.FC = () => {
               <Route path="/events/:eventId" element={<AttendeeEventDetailPage />} />
               <Route path="/tickets" element={<YourTicketsPage />} />
               <Route path="/profile" element={<YourProfilePage />} />
+
+              <Route path="/checkout" element={<CheckoutPage />} />
             </Route>
 
             {/* Multi-step Onboarding Flow */}
@@ -129,21 +132,22 @@ export const App: React.FC = () => {
               <Route path="success" element={<OnboardingSuccessPage />} />
             </Route>
 
-            {/* Organizer Portal (Collapsible Sidebar + Header shell) */}
-            <Route path="/organizer" element={<OrganizerLayout />}>
-              <Route index element={<Navigate to="dashboard" replace />} />
-              <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="events" element={<ManageEventsPage />} />
-              <Route path="events/create" element={<CreateEventPage />} />
-              <Route path="events/:eventId" element={<EventDetailsPage />} />
-            </Route>
+            {/* Organizer Portal (Protected: ORGANIZER role only) */}
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={["ORGANIZER"]} redirectTo="/login" />
+              }
+            >
+              <Route path="/organizer" element={<OrganizerLayout />}>
+                <Route index element={<Navigate to="dashboard" replace />} />
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="events" element={<ManageEventsPage />} />
+                <Route path="events/create" element={<CreateEventPage />} />
+                <Route path="events/:eventId" element={<EventDetailsPage />} />
+              </Route>
 
-            {/* Standalone Event Creation alias / fallback */}
-            <Route path="/events/create" element={<CreateEventPage />} />
-
-            {/* Authenticated attendee/global routes */}
-            <Route element={<ProtectedRoute />}>
-              {/* Authenticated attendee tickets / profile views go here */}
+              {/* Standalone Event Creation alias / fallback */}
+              <Route path="/events/create" element={<CreateEventPage />} />
             </Route>
 
             {/* Fallback */}

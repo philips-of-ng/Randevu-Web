@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Calendar,
@@ -11,10 +11,8 @@ import {
   Users,
   DollarSign,
   Ticket,
-  Eye,
   CheckCircle2,
   Copy,
-  ShieldCheck,
   Download,
   Search,
   Plus,
@@ -67,51 +65,138 @@ export const EventDetailsPage: React.FC = () => {
   const [newTierQty, setNewTierQty] = useState("");
 
   useEffect(() => {
+    if (!eventId) return;
+    let cancelled = false;
+
     const fetchEventCommandCenter = async () => {
       try {
         setIsLoading(true);
         setError(null);
 
-        // Fetch event details, analytics, and guest roster in parallel
-        const [eventRes, analyticsRes, guestsRes] = await Promise.all([
-          apiClient.get(`/events/${eventId}`),
-          apiClient.get(`/analytics/event/${eventId}`),
-          apiClient.get(`/events/${eventId}/guests`),
-        ]);
+        const eventRes = await apiClient.get(`/events/${eventId}`);
+        const rawEvent =
+          eventRes.data?.event || eventRes.data?.data || eventRes.data;
 
-        const rawEvent = eventRes.data.event || eventRes.data;
+        if (!rawEvent || typeof rawEvent !== "object") {
+          throw new Error("Invalid event payload");
+        }
+
+        const rawTiers =
+          rawEvent?.ticketTiers ||
+          rawEvent?.tiers ||
+          rawEvent?.ticketing?.ticketTiers ||
+          rawEvent?.ticketing?.tiers ||
+          eventRes.data?.tiers ||
+          [];
+
+        const normalizedTiers: TicketTier[] = Array.isArray(rawTiers)
+          ? rawTiers.map((t: any, idx: number) => {
+              const capacity =
+                Number(
+                  t.totalCapacity ?? t.quantity ?? t.capacity ?? t.availableCapacity,
+                ) || 0;
+              const available =
+                typeof t.availableCapacity === "number"
+                  ? t.availableCapacity
+                  : capacity;
+              const sold =
+                typeof t.ticketsSold === "number"
+                  ? t.ticketsSold
+                  : typeof t.sold === "number"
+                    ? t.sold
+                    : Math.max(0, capacity - available);
+              return {
+                id: String(t.id || t._id || `tier-${idx}`),
+                title: String(t.title || t.name || "General Admission"),
+                price:
+                  typeof t.price === "number"
+                    ? t.price
+                    : parseFloat(t.price) || 0,
+                quantity: capacity,
+                sold,
+                capacity,
+                benefits: Array.isArray(t.benefits) ? t.benefits : undefined,
+              };
+            })
+          : [];
+
+        // Optional endpoints — don't fail the whole page if absent
+        let fetchedAnalytics: any = null;
+        try {
+          const analyticsRes = await apiClient.get(`/analytics/event/${eventId}`);
+          fetchedAnalytics =
+            analyticsRes.data?.analytics ||
+            analyticsRes.data?.data ||
+            analyticsRes.data ||
+            null;
+        } catch {
+          fetchedAnalytics = null;
+        }
+
+        let fetchedGuests: Guest[] = [];
+        try {
+          const guestsRes = await apiClient.get(`/events/${eventId}/guests`);
+          const rawGuests =
+            guestsRes.data?.guests || guestsRes.data?.data || guestsRes.data || [];
+          fetchedGuests = Array.isArray(rawGuests) ? rawGuests : [];
+        } catch {
+          fetchedGuests = [];
+        }
+
+        if (cancelled) return;
         setEventData(rawEvent);
-        setAnalytics(analyticsRes.data.analytics || analyticsRes.data);
-        setGuests(guestsRes.data.guests || guestsRes.data || []);
-        setTiers(rawEvent?.tiers || eventRes.data.tiers || []);
-      } catch (err) {
+        setTiers(normalizedTiers);
+        setAnalytics(fetchedAnalytics);
+        setGuests(fetchedGuests);
+      } catch (err: any) {
+        if (cancelled) return;
         console.error("Failed to load event details from API:", err);
-        setError("Could not load event data. Please verify your connection.");
+        setError(
+          err?.response?.data?.message ||
+            "Could not load event data. Please verify your connection.",
+        );
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
-    if (eventId) {
-      fetchEventCommandCenter();
-    }
+    fetchEventCommandCenter();
+    return () => {
+      cancelled = true;
+    };
   }, [eventId]);
 
   const handleCreateTier = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTierTitle || !newTierPrice) return;
+    if (!newTierTitle.trim() || !newTierPrice) return;
 
     try {
+      const qty = parseInt(newTierQty, 10) || 50;
       const payload = {
-        title: newTierTitle,
+        title: newTierTitle.trim(),
+        name: newTierTitle.trim(),
         price: parseFloat(newTierPrice),
-        quantity: parseInt(newTierQty) || 50,
+        quantity: qty,
+        totalCapacity: qty,
       };
 
       const res = await apiClient.post(`/events/${eventId}/tiers`, payload);
-      const createdTier = res.data.tier || res.data;
-      setTiers([...tiers, createdTier]);
+      const createdRaw = res.data?.tier || res.data?.data || res.data || payload;
+      const createdTier: TicketTier = {
+        id: String(createdRaw.id || createdRaw._id || `tier-${Date.now()}`),
+        title: String(createdRaw.title || createdRaw.name || payload.title),
+        price:
+          typeof createdRaw.price === "number"
+            ? createdRaw.price
+            : parseFloat(createdRaw.price) || payload.price,
+        quantity:
+          Number(createdRaw.totalCapacity ?? createdRaw.quantity) || qty,
+        sold: Number(createdRaw.ticketsSold ?? createdRaw.sold) || 0,
+      };
 
+      setTiers((prev) => [...prev, createdTier]);
       setNewTierTitle("");
       setNewTierPrice("");
       setNewTierQty("");
@@ -123,7 +208,8 @@ export const EventDetailsPage: React.FC = () => {
   };
 
   const handleCopyPublicLink = () => {
-    navigator.clipboard.writeText(`https://randevu.events/e/${eventId}`);
+    const shareUrl = `${window.location.origin}/events/${eventId}`;
+    navigator.clipboard.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
@@ -141,10 +227,87 @@ export const EventDetailsPage: React.FC = () => {
     return matchesSearch;
   });
 
-  const ticketsSold = analytics?.ticketsSold || 0;
-  const totalCapacity = analytics?.totalCapacity || 100;
-  const percentageSold =
-    totalCapacity > 0 ? Math.round((ticketsSold / totalCapacity) * 100) : 0;
+  const handleExportGuestsCsv = () => {
+    const rows = [
+      ["Name", "Email", "Ticket Tier", "Pass Code", "Purchased", "Status"],
+      ...filteredGuests.map((g) => [
+        `"${String(g.name || "").replace(/"/g, '""')}"`,
+        `"${String(g.email || "").replace(/"/g, '""')}"`,
+        `"${String(g.ticketTier || "").replace(/"/g, '""')}"`,
+        `"${String(g.ticketCode || "").replace(/"/g, '""')}"`,
+        g.purchaseDate ? new Date(g.purchaseDate).toLocaleDateString() : "",
+        g.checkedIn ? "CHECKED IN" : "PENDING",
+      ]),
+    ];
+
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `event-${eventId}-guests.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const { ticketsSold, totalCapacity, grossRevenue, netPayout, percentageSold } =
+    useMemo(() => {
+      const tierCapacitySum = tiers.reduce(
+        (sum, t) => sum + (Number(t.quantity) || 0),
+        0,
+      );
+      const tierSoldSum = tiers.reduce(
+        (sum, t) => sum + (Number(t.sold) || 0),
+        0,
+      );
+      const tierRevenueSum = tiers.reduce(
+        (sum, t) => sum + (Number(t.sold) || 0) * (Number(t.price) || 0),
+        0,
+      );
+
+      const eventCap =
+        Number(
+          eventData?.totalCapacity ??
+            eventData?.capacity ??
+            eventData?.ticketing?.totalCapacity,
+        ) || 0;
+
+      const resolvedCapacity =
+        typeof analytics?.totalCapacity === "number" &&
+        analytics.totalCapacity > 0
+          ? analytics.totalCapacity
+          : tierCapacitySum > 0
+            ? tierCapacitySum
+            : eventCap;
+
+      const resolvedSold =
+        typeof analytics?.ticketsSold === "number"
+          ? analytics.ticketsSold
+          : tierSoldSum;
+
+      const resolvedGross =
+        typeof analytics?.grossRevenue === "number"
+          ? analytics.grossRevenue
+          : tierRevenueSum;
+
+      const resolvedNet =
+        typeof analytics?.netPayout === "number"
+          ? analytics.netPayout
+          : Number((resolvedGross * 0.88).toFixed(2));
+
+      const pct =
+        resolvedCapacity > 0
+          ? Math.min(100, Math.round((resolvedSold / resolvedCapacity) * 100))
+          : 0;
+
+      return {
+        ticketsSold: resolvedSold,
+        totalCapacity: resolvedCapacity,
+        grossRevenue: resolvedGross,
+        netPayout: resolvedNet,
+        percentageSold: pct,
+      };
+    }, [tiers, analytics, eventData]);
 
   if (isLoading) {
     return (
@@ -163,13 +326,28 @@ export const EventDetailsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate("/organizer/events")}
-          className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black"
+          className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black cursor-pointer"
         >
           Return to Events
         </button>
       </div>
     );
   }
+
+  const flyerSrc = eventData.flyerUrl || eventData.bannerUrl;
+  const startDateRaw = eventData.startDate || eventData.schedule?.startDate;
+  const cityLabel =
+    eventData.city ||
+    eventData.location?.city ||
+    (eventData.isVirtual || eventData.location?.isVirtual
+      ? "Virtual Event"
+      : "Location TBA");
+  const addressLabel =
+    eventData.venue ||
+    eventData.address ||
+    [eventData.location?.streetAddress, eventData.location?.stateCountry]
+      .filter(Boolean)
+      .join(", ");
 
   return (
     <motion.div
@@ -183,7 +361,7 @@ export const EventDetailsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate("/organizer/events")}
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-all"
+          className="inline-flex w-fit items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-all cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to All Events</span>
@@ -193,7 +371,7 @@ export const EventDetailsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleCopyPublicLink}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
           >
             {copiedLink ? (
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -206,7 +384,7 @@ export const EventDetailsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate("/organizer/scanner")}
-            className="flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
           >
             <QrCode className="h-3.5 w-3.5 text-amber-400" />
             <span>Open Scanner</span>
@@ -215,7 +393,7 @@ export const EventDetailsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate("/organizer/events/create")}
-            className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors"
+            className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
           >
             <Edit3 className="h-3.5 w-3.5" />
             <span>Edit Event</span>
@@ -230,9 +408,9 @@ export const EventDetailsPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
           {/* Left: Flyer Preview */}
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-neutral-800/80 shadow-2xl lg:col-span-5 bg-neutral-950">
-            {eventData.flyerUrl ? (
+            {flyerSrc ? (
               <img
-                src={eventData.flyerUrl}
+                src={flyerSrc}
                 alt={eventData.title}
                 className="h-full w-full object-cover"
               />
@@ -242,7 +420,7 @@ export const EventDetailsPage: React.FC = () => {
               </div>
             )}
             <span className="absolute top-3 left-3 rounded-full border border-emerald-500/30 bg-emerald-500/20 px-3 py-1 text-[11px] font-semibold text-emerald-400 backdrop-blur-md">
-              LIVE & ON SALE
+              {eventData.status || "LIVE & ON SALE"}
             </span>
             <span className="absolute bottom-3 left-3 rounded-full border border-white/10 bg-black/70 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
               {eventData.eventType || "Event"}
@@ -265,10 +443,8 @@ export const EventDetailsPage: React.FC = () => {
                 <Calendar className="h-4 w-4 text-neutral-400 shrink-0" />
                 <div>
                   <p className="font-semibold text-white">
-                    {eventData.schedule?.startDate
-                      ? new Date(
-                          eventData.schedule.startDate,
-                        ).toLocaleDateString()
+                    {startDateRaw
+                      ? new Date(startDateRaw).toLocaleDateString()
                       : "Date TBA"}
                   </p>
                   <p className="text-[11px] text-neutral-400">Scheduled Date</p>
@@ -288,13 +464,12 @@ export const EventDetailsPage: React.FC = () => {
               <div className="flex items-start gap-3 rounded-2xl border border-neutral-800/80 bg-neutral-950/60 p-3 sm:col-span-2">
                 <MapPin className="h-4 w-4 text-neutral-400 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-white">
-                    {eventData.location?.city || "Virtual Event Location"}
-                  </p>
-                  <p className="text-[11px] text-neutral-400">
-                    {eventData.location?.streetAddress},{" "}
-                    {eventData.location?.stateCountry}
-                  </p>
+                  <p className="font-semibold text-white">{cityLabel}</p>
+                  {addressLabel && (
+                    <p className="text-[11px] text-neutral-400">
+                      {addressLabel}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -314,7 +489,7 @@ export const EventDetailsPage: React.FC = () => {
             <span>Gross Revenue</span>
           </div>
           <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-white">
-            ${analytics?.grossRevenue?.toLocaleString() || "0"}
+            ${grossRevenue.toLocaleString()}
           </p>
           <span className="text-[10px] font-semibold text-emerald-400">
             12% platform fee accounted
@@ -362,7 +537,7 @@ export const EventDetailsPage: React.FC = () => {
             <span>Net Payout</span>
           </div>
           <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-emerald-400">
-            ${analytics?.netPayout?.toLocaleString() || "0"}
+            ${netPayout.toLocaleString()}
           </p>
           <span className="text-[10px] text-neutral-400">
             Take-home post platform fee
@@ -379,7 +554,7 @@ export const EventDetailsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowTierModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" /> Add Tier
           </button>
@@ -407,6 +582,14 @@ export const EventDetailsPage: React.FC = () => {
                       {tier.quantity} seats
                     </span>
                   </div>
+                  {typeof tier.sold === "number" && (
+                    <div className="flex justify-between">
+                      <span>Sold:</span>
+                      <span className="font-sans font-semibold tabular-nums text-emerald-400">
+                        {tier.sold}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -418,14 +601,17 @@ export const EventDetailsPage: React.FC = () => {
       <div className="rounded-3xl border border-neutral-800/80 bg-neutral-900/40 p-6 backdrop-blur-md space-y-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-serif text-lg font-normal tracking-tight text-white">Attendee Roster</h2>
+            <h2 className="font-serif text-lg font-normal tracking-tight text-white">
+              Attendee Roster
+            </h2>
             <p className="text-xs text-neutral-400">
               Live guest admissions and digital passes issued for this event.
             </p>
           </div>
           <button
             type="button"
-            className="flex w-fit items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-950 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:text-white transition-colors"
+            onClick={handleExportGuestsCsv}
+            className="flex w-fit items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-950 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:text-white transition-colors cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export CSV</span>
@@ -445,7 +631,7 @@ export const EventDetailsPage: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setGuestTab(tab.id)}
-                className={`rounded-full px-3.5 py-1.5 font-semibold transition-colors ${
+                className={`rounded-full px-3.5 py-1.5 font-semibold transition-colors cursor-pointer ${
                   guestTab === tab.id
                     ? "bg-neutral-800 text-white"
                     : "text-neutral-400 hover:text-white"
@@ -585,13 +771,13 @@ export const EventDetailsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowTierModal(false)}
-                className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-400 hover:text-white"
+                className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
+                className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-neutral-200 cursor-pointer"
               >
                 Create Tier
               </button>

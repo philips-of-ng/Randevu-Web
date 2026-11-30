@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Compass, Ticket, User, Bell } from "lucide-react";
@@ -15,15 +16,69 @@ export const AttendeeLayout: React.FC = () => {
     { label: "Profile", path: "/profile", icon: User },
   ];
 
-  // Hide the bottom tab bar if we are viewing a single event details page (e.g., /events/123)
-  const isEventDetailView = location.pathname.startsWith("/events/") && location.pathname !== "/events";
+  // Hide the bottom tab bar on single event details pages (/events/123) and checkout
+  const isEventDetailView =
+    (location.pathname.startsWith("/events/") &&
+      location.pathname !== "/events") ||
+    location.pathname.startsWith("/checkout");
+
+  const floatingNav =
+    !isEventDetailView && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+            className="fixed left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-md pointer-events-auto"
+          >
+            <nav className="flex items-center justify-around rounded-full border border-neutral-800 bg-neutral-900/95 p-1.5 backdrop-blur-xl shadow-2xl shadow-black/90">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.path;
+
+                return (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => navigate(item.path)}
+                    className={`relative flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? "text-neutral-950 font-bold"
+                        : "text-neutral-400 hover:text-white"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="attendeeTabIndicator"
+                        className="absolute inset-0 rounded-full bg-white shadow-md"
+                        transition={{
+                          type: "spring",
+                          stiffness: 450,
+                          damping: 35,
+                        }}
+                      />
+                    )}
+                    <Icon
+                      className={`relative z-10 h-4 w-4 ${
+                        isActive ? "text-neutral-950" : "text-neutral-400"
+                      }`}
+                    />
+                    <span className="relative z-10 text-[11px] sm:text-xs">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-white flex flex-col selection:bg-rose-500 selection:text-white">
+    <div className="min-h-[100dvh] bg-neutral-950 text-white flex flex-col selection:bg-rose-500 selection:text-white">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-neutral-800/80 bg-neutral-950/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div 
+          <div
             onClick={() => navigate("/events")}
             className="flex items-center gap-2 cursor-pointer font-serif font-medium tracking-tight text-lg"
           >
@@ -36,14 +91,14 @@ export const AttendeeLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <button 
+            <button
               type="button"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white transition-colors cursor-pointer"
             >
               <Bell className="h-4 w-4" />
             </button>
 
-            <div 
+            <div
               onClick={() => navigate("/profile")}
               className="flex items-center gap-2.5 pl-2 border-l border-neutral-800 cursor-pointer"
             >
@@ -56,42 +111,12 @@ export const AttendeeLayout: React.FC = () => {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 pb-24">
+      <main className="flex-1 pb-28">
         <Outlet />
       </main>
 
-      {/* Bottom Floating Tab Bar (Hidden on single event details pages) */}
-      {!isEventDetailView && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md">
-          <nav className="flex items-center justify-around rounded-full border border-neutral-800 bg-neutral-900/90 p-1.5 backdrop-blur-xl shadow-2xl shadow-black/80">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname === item.path;
-
-              return (
-                <button
-                  key={item.path}
-                  type="button"
-                  onClick={() => navigate(item.path)}
-                  className={`relative flex flex-1 items-center justify-center gap-2 rounded-full py-2.5 text-xs font-semibold transition-all ${
-                    isActive ? "text-neutral-950 font-bold" : "text-neutral-400 hover:text-white"
-                  }`}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="attendeeTabIndicator"
-                      className="absolute inset-0 rounded-full bg-white shadow-md"
-                      transition={{ type: "spring", stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  <Icon className={`relative z-10 h-4 w-4 ${isActive ? "text-neutral-950" : "text-neutral-400"}`} />
-                  <span className="relative z-10 hidden sm:inline">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      )}
+      {/* Viewport-Pinned Bottom Floating Tab Bar */}
+      {floatingNav}
     </div>
   );
 };
