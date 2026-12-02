@@ -35,6 +35,12 @@ import YourTicketsPage from "./features/discovery/pages/YourTicketsPage";
 import YourProfilePage from "./features/discovery/pages/YourProfilePage";
 import AttendeeEventDetailPage from "./features/discovery/pages/AttendeeEventDetailPage";
 import CheckoutPage from "./features/discovery/pages/CheckoutPage";
+import OrganizerKycStepPage from "./features/onboarding/pages/OrganizerKycStepPage";
+import VerificationPendingPage from "./features/onboarding/pages/VerificationPendingPage";
+import PayoutsPage from "./features/organizer/pages/PayoutsPage";
+import ScannerPage from "./features/organizer/scanner/ScannerPage";
+import { Settings } from "lucide-react";
+import SettingsPage from "./features/organizer/SettingsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -104,7 +110,10 @@ export const App: React.FC = () => {
             {/* Authenticated Attendee Portal with Navbar & Bottom Tab Bar */}
             <Route element={<AttendeeLayout />}>
               <Route path="/events" element={<ExploreEventsPage />} />
-              <Route path="/events/:eventId" element={<AttendeeEventDetailPage />} />
+              <Route
+                path="/events/:eventId"
+                element={<AttendeeEventDetailPage />}
+              />
               <Route path="/tickets" element={<YourTicketsPage />} />
               <Route path="/profile" element={<YourProfilePage />} />
 
@@ -130,12 +139,20 @@ export const App: React.FC = () => {
               <Route path="step-7" element={<RoleSelectionStepPage />} />
               <Route path="step-8" element={<LocationStepPage />} />
               <Route path="success" element={<OnboardingSuccessPage />} />
+              <Route path="kyc" element={<OrganizerKycStepPage />} />
+              <Route
+                path="verification-pending"
+                element={<VerificationPendingPage />}
+              />
             </Route>
 
             {/* Organizer Portal (Protected: ORGANIZER role only) */}
             <Route
               element={
-                <ProtectedRoute allowedRoles={["ORGANIZER"]} redirectTo="/login" />
+                <ProtectedRoute
+                  allowedRoles={["ORGANIZER"]}
+                  redirectTo="/login"
+                />
               }
             >
               <Route path="/organizer" element={<OrganizerLayout />}>
@@ -144,6 +161,11 @@ export const App: React.FC = () => {
                 <Route path="events" element={<ManageEventsPage />} />
                 <Route path="events/create" element={<CreateEventPage />} />
                 <Route path="events/:eventId" element={<EventDetailsPage />} />
+
+
+                <Route path="scanner" element={<ScannerPage />} />
+                <Route path="payouts" element={<PayoutsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
               </Route>
 
               {/* Standalone Event Creation alias / fallback */}

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -12,11 +12,13 @@ import {
   DollarSign,
   Ticket,
   CheckCircle2,
+  AlertCircle,
   Copy,
   Download,
   Search,
   Plus,
   TrendingUp,
+  CreditCard,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 
@@ -42,12 +44,13 @@ interface Guest {
 
 export const EventDetailsPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [guestSearch, setGuestSearch] = useState("");
   const [guestTab, setGuestTab] = useState<"all" | "checked-in" | "pending">(
-    "all",
+    "all"
   );
 
   // API State
@@ -58,115 +61,184 @@ export const EventDetailsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Checkout State
+  const [checkingOutTierId, setCheckingOutTierId] = useState<string | null>(null);
+  const [checkoutBanner, setCheckoutBanner] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
   // New Tier Modal State
   const [showTierModal, setShowTierModal] = useState(false);
   const [newTierTitle, setNewTierTitle] = useState("");
   const [newTierPrice, setNewTierPrice] = useState("");
   const [newTierQty, setNewTierQty] = useState("");
 
-  useEffect(() => {
+  const fetchEventCommandCenter = useCallback(async () => {
     if (!eventId) return;
-    let cancelled = false;
+    try {
+      setIsLoading(true);
+      setError(null);
 
-    const fetchEventCommandCenter = async () => {
+      const eventRes = await apiClient.get(`/events/${eventId}`);
+      const rawEvent =
+        eventRes.data?.event || eventRes.data?.data || eventRes.data;
+
+      if (!rawEvent || typeof rawEvent !== "object") {
+        throw new Error("Invalid event payload");
+      }
+
+      const rawTiers =
+        rawEvent?.ticketTiers ||
+        rawEvent?.tiers ||
+        rawEvent?.ticketing?.ticketTiers ||
+        rawEvent?.ticketing?.tiers ||
+        eventRes.data?.tiers ||
+        [];
+
+      const normalizedTiers: TicketTier[] = Array.isArray(rawTiers)
+        ? rawTiers.map((t: any, idx: number) => {
+            const capacity =
+              Number(
+                t.totalCapacity ??
+                  t.quantity ??
+                  t.capacity ??
+                  t.availableCapacity
+              ) || 0;
+            const available =
+              typeof t.availableCapacity === "number"
+                ? t.availableCapacity
+                : capacity;
+            const sold =
+              typeof t.ticketsSold === "number"
+                ? t.ticketsSold
+                : typeof t.sold === "number"
+                ? t.sold
+                : Math.max(0, capacity - available);
+            return {
+              id: String(t.id || t._id || `tier-${idx}`),
+              title: String(t.title || t.name || "General Admission"),
+              price:
+                typeof t.price === "number"
+                  ? t.price
+                  : parseFloat(t.price) || 0,
+              quantity: capacity,
+              sold,
+              capacity,
+              benefits: Array.isArray(t.benefits) ? t.benefits : undefined,
+            };
+          })
+        : [];
+
+      let fetchedAnalytics: any = null;
       try {
-        setIsLoading(true);
-        setError(null);
-
-        const eventRes = await apiClient.get(`/events/${eventId}`);
-        const rawEvent =
-          eventRes.data?.event || eventRes.data?.data || eventRes.data;
-
-        if (!rawEvent || typeof rawEvent !== "object") {
-          throw new Error("Invalid event payload");
-        }
-
-        const rawTiers =
-          rawEvent?.ticketTiers ||
-          rawEvent?.tiers ||
-          rawEvent?.ticketing?.ticketTiers ||
-          rawEvent?.ticketing?.tiers ||
-          eventRes.data?.tiers ||
-          [];
-
-        const normalizedTiers: TicketTier[] = Array.isArray(rawTiers)
-          ? rawTiers.map((t: any, idx: number) => {
-              const capacity =
-                Number(
-                  t.totalCapacity ?? t.quantity ?? t.capacity ?? t.availableCapacity,
-                ) || 0;
-              const available =
-                typeof t.availableCapacity === "number"
-                  ? t.availableCapacity
-                  : capacity;
-              const sold =
-                typeof t.ticketsSold === "number"
-                  ? t.ticketsSold
-                  : typeof t.sold === "number"
-                    ? t.sold
-                    : Math.max(0, capacity - available);
-              return {
-                id: String(t.id || t._id || `tier-${idx}`),
-                title: String(t.title || t.name || "General Admission"),
-                price:
-                  typeof t.price === "number"
-                    ? t.price
-                    : parseFloat(t.price) || 0,
-                quantity: capacity,
-                sold,
-                capacity,
-                benefits: Array.isArray(t.benefits) ? t.benefits : undefined,
-              };
-            })
-          : [];
-
-        // Optional endpoints — don't fail the whole page if absent
-        let fetchedAnalytics: any = null;
-        try {
-          const analyticsRes = await apiClient.get(`/analytics/event/${eventId}`);
-          fetchedAnalytics =
-            analyticsRes.data?.analytics ||
-            analyticsRes.data?.data ||
-            analyticsRes.data ||
-            null;
-        } catch {
-          fetchedAnalytics = null;
-        }
-
-        let fetchedGuests: Guest[] = [];
-        try {
-          const guestsRes = await apiClient.get(`/events/${eventId}/guests`);
-          const rawGuests =
-            guestsRes.data?.guests || guestsRes.data?.data || guestsRes.data || [];
-          fetchedGuests = Array.isArray(rawGuests) ? rawGuests : [];
-        } catch {
-          fetchedGuests = [];
-        }
-
-        if (cancelled) return;
-        setEventData(rawEvent);
-        setTiers(normalizedTiers);
-        setAnalytics(fetchedAnalytics);
-        setGuests(fetchedGuests);
-      } catch (err: any) {
-        if (cancelled) return;
-        console.error("Failed to load event details from API:", err);
-        setError(
-          err?.response?.data?.message ||
-            "Could not load event data. Please verify your connection.",
+        const analyticsRes = await apiClient.get(
+          `/analytics/event/${eventId}`
         );
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
+        fetchedAnalytics =
+          analyticsRes.data?.analytics ||
+          analyticsRes.data?.data ||
+          analyticsRes.data ||
+          null;
+      } catch {
+        fetchedAnalytics = null;
+      }
+
+      let fetchedGuests: Guest[] = [];
+      try {
+        const guestsRes = await apiClient.get(`/events/${eventId}/guests`);
+        const rawGuests =
+          guestsRes.data?.guests || guestsRes.data?.data || guestsRes.data || [];
+        fetchedGuests = Array.isArray(rawGuests) ? rawGuests : [];
+      } catch {
+        fetchedGuests = [];
+      }
+
+      setEventData(rawEvent);
+      setTiers(normalizedTiers);
+      setAnalytics(fetchedAnalytics);
+      setGuests(fetchedGuests);
+    } catch (err: any) {
+      console.error("Failed to load event details from API:", err);
+      setError(
+        err?.response?.data?.message ||
+          "Could not load event data. Please verify your connection."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [eventId]);
+
+  useEffect(() => {
+    fetchEventCommandCenter();
+  }, [fetchEventCommandCenter]);
+
+  // Handle Stripe Checkout return query params
+  useEffect(() => {
+    const checkoutStatus = searchParams.get("checkout");
+    const sessionId = searchParams.get("session_id");
+
+    if (checkoutStatus === "success") {
+      setCheckoutBanner({
+        type: "success",
+        message: sessionId
+          ? `Payment completed (Session ${sessionId.slice(0, 12)}...). Refreshing ticket roster.`
+          : "Payment completed. Your ticket order is being recorded.",
+      });
+      setSearchParams({}, { replace: true });
+      fetchEventCommandCenter();
+    } else if (checkoutStatus === "canceled") {
+      setCheckoutBanner({
+        type: "error",
+        message: "Checkout was canceled before payment completed.",
+      });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, fetchEventCommandCenter]);
+
+  const handleStartCheckout = async (tier: TicketTier) => {
+    if (!eventId) return;
+    try {
+      setCheckingOutTierId(tier.id);
+      setCheckoutBanner(null);
+
+      let res;
+      try {
+        res = await apiClient.post(`/events/${eventId}/checkout`, {
+          ticketTierId: tier.id,
+          quantity: 1,
+        });
+      } catch (primaryErr: any) {
+        if (primaryErr?.response?.status === 404) {
+          res = await apiClient.post("/checkout/session", {
+            eventId,
+            ticketTierId: tier.id,
+            quantity: 1,
+          });
+        } else {
+          throw primaryErr;
         }
       }
-    };
 
-    fetchEventCommandCenter();
-    return () => {
-      cancelled = true;
-    };
-  }, [eventId]);
+      const checkoutUrl =
+        res.data?.url || res.data?.checkoutUrl || res.data?.data?.url;
+
+      if (!checkoutUrl) {
+        throw new Error("No Stripe Checkout URL returned by server.");
+      }
+
+      window.location.href = checkoutUrl;
+    } catch (err: any) {
+      setCheckingOutTierId(null);
+      setCheckoutBanner({
+        type: "error",
+        message:
+          err?.response?.data?.message ||
+          err?.message ||
+          "Could not start ticket checkout.",
+      });
+    }
+  };
 
   const handleCreateTier = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,7 +255,8 @@ export const EventDetailsPage: React.FC = () => {
       };
 
       const res = await apiClient.post(`/events/${eventId}/tiers`, payload);
-      const createdRaw = res.data?.tier || res.data?.data || res.data || payload;
+      const createdRaw =
+        res.data?.tier || res.data?.data || res.data || payload;
       const createdTier: TicketTier = {
         id: String(createdRaw.id || createdRaw._id || `tier-${Date.now()}`),
         title: String(createdRaw.title || createdRaw.name || payload.title),
@@ -254,22 +327,22 @@ export const EventDetailsPage: React.FC = () => {
     useMemo(() => {
       const tierCapacitySum = tiers.reduce(
         (sum, t) => sum + (Number(t.quantity) || 0),
-        0,
+        0
       );
       const tierSoldSum = tiers.reduce(
         (sum, t) => sum + (Number(t.sold) || 0),
-        0,
+        0
       );
       const tierRevenueSum = tiers.reduce(
         (sum, t) => sum + (Number(t.sold) || 0) * (Number(t.price) || 0),
-        0,
+        0
       );
 
       const eventCap =
         Number(
           eventData?.totalCapacity ??
             eventData?.capacity ??
-            eventData?.ticketing?.totalCapacity,
+            eventData?.ticketing?.totalCapacity
         ) || 0;
 
       const resolvedCapacity =
@@ -277,8 +350,8 @@ export const EventDetailsPage: React.FC = () => {
         analytics.totalCapacity > 0
           ? analytics.totalCapacity
           : tierCapacitySum > 0
-            ? tierCapacitySum
-            : eventCap;
+          ? tierCapacitySum
+          : eventCap;
 
       const resolvedSold =
         typeof analytics?.ticketsSold === "number"
@@ -401,12 +474,28 @@ export const EventDetailsPage: React.FC = () => {
         </div>
       </div>
 
+      {checkoutBanner && (
+        <div
+          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-medium ${
+            checkoutBanner.type === "success"
+              ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
+              : "border-rose-500/30 bg-rose-950/40 text-rose-300"
+          }`}
+        >
+          {checkoutBanner.type === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+          )}
+          <span>{checkoutBanner.message}</span>
+        </div>
+      )}
+
       {/* Hero Showcase Card */}
       <div className="relative overflow-hidden rounded-3xl border border-neutral-800/80 bg-neutral-900/40 p-6 sm:p-8 backdrop-blur-xl">
         <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-red-600/10 blur-[120px]" />
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-          {/* Left: Flyer Preview */}
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-neutral-800/80 shadow-2xl lg:col-span-5 bg-neutral-950">
             {flyerSrc ? (
               <img
@@ -427,7 +516,6 @@ export const EventDetailsPage: React.FC = () => {
             </span>
           </div>
 
-          {/* Right: Key Event Details */}
           <div className="space-y-5 lg:col-span-7">
             <div>
               <span className="font-sans text-xs font-semibold tabular-nums text-amber-500">
@@ -534,13 +622,13 @@ export const EventDetailsPage: React.FC = () => {
         <div className="rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-5 backdrop-blur-md">
           <div className="flex items-center gap-2 text-xs text-neutral-400">
             <TrendingUp className="h-4 w-4 text-purple-400" />
-            <span>Net Payout</span>
+            <span>Net Payout (88%)</span>
           </div>
           <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-emerald-400">
             ${netPayout.toLocaleString()}
           </p>
           <span className="text-[10px] text-neutral-400">
-            Take-home post platform fee
+            Take-home post 12% fee
           </span>
         </div>
       </div>
@@ -549,7 +637,7 @@ export const EventDetailsPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-lg font-normal tracking-tight text-white">
-            Ticket Tiers & Capacities
+            Ticket Tiers &amp; Capacities
           </h2>
           <button
             type="button"
@@ -561,39 +649,63 @@ export const EventDetailsPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {tiers.map((tier) => (
-            <div
-              key={tier.id}
-              className="flex flex-col justify-between rounded-2xl border border-neutral-800/80 bg-neutral-900/30 p-5 backdrop-blur-md"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="font-sans text-sm font-semibold text-white tracking-wide">
-                    {tier.title}
-                  </h3>
-                  <span className="font-sans text-base font-semibold tabular-nums text-amber-400">
-                    ${tier.price}
-                  </span>
-                </div>
-                <div className="mt-4 space-y-1 text-xs text-neutral-400">
-                  <div className="flex justify-between">
-                    <span>Capacity:</span>
-                    <span className="font-sans font-semibold tabular-nums text-white">
-                      {tier.quantity} seats
+          {tiers.map((tier) => {
+            const soldOut =
+              tier.quantity > 0 && (tier.sold || 0) >= tier.quantity;
+            const isBuying = checkingOutTierId === tier.id;
+
+            return (
+              <div
+                key={tier.id}
+                className="flex flex-col justify-between rounded-2xl border border-neutral-800/80 bg-neutral-900/30 p-5 backdrop-blur-md space-y-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-sans text-sm font-semibold text-white tracking-wide">
+                      {tier.title}
+                    </h3>
+                    <span className="font-sans text-base font-semibold tabular-nums text-amber-400">
+                      ${tier.price}
                     </span>
                   </div>
-                  {typeof tier.sold === "number" && (
+                  <div className="mt-4 space-y-1 text-xs text-neutral-400">
                     <div className="flex justify-between">
-                      <span>Sold:</span>
-                      <span className="font-sans font-semibold tabular-nums text-emerald-400">
-                        {tier.sold}
+                      <span>Capacity:</span>
+                      <span className="font-sans font-semibold tabular-nums text-white">
+                        {tier.quantity} seats
                       </span>
                     </div>
-                  )}
+                    {typeof tier.sold === "number" && (
+                      <div className="flex justify-between">
+                        <span>Sold:</span>
+                        <span className="font-sans font-semibold tabular-nums text-emerald-400">
+                          {tier.sold}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={soldOut || isBuying}
+                  onClick={() => handleStartCheckout(tier)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white hover:text-black transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  <span>
+                    {soldOut
+                      ? "Sold Out"
+                      : isBuying
+                      ? "Redirecting to Checkout..."
+                      : tier.price > 0
+                      ? `Buy Ticket ($${tier.price})`
+                      : "Claim Free Ticket"}
+                  </span>
+                </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

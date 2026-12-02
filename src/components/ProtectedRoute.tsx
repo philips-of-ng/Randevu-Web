@@ -32,6 +32,18 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/" replace />;
   }
 
+  if (
+    user.role === "ORGANIZER" &&
+    user.isVerified !== "verified" &&
+    !location.pathname.startsWith("/onboarding")
+  ) {
+    const target =
+      user.isVerified === "pending"
+        ? "/onboarding/verification-pending"
+        : "/onboarding/kyc";
+    return <Navigate to={target} replace />;
+  }
+
   return children ? <>{children}</> : <Outlet />;
 };
 

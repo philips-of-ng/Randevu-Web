@@ -6,8 +6,11 @@ import { useOnboarding } from "@/context/OnboardingContext";
 
 export const LocationStepPage: React.FC = () => {
   const navigate = useNavigate();
-  const { data, updateData, submitOnboarding, isSubmitting, error } = useOnboarding();
-  const [locationEnabled, setLocationEnabled] = useState(Boolean(data.location));
+  const { data, updateData, submitOnboarding, isSubmitting, error } =
+    useOnboarding();
+  const [locationEnabled, setLocationEnabled] = useState(
+    Boolean(data.location),
+  );
   const [loading, setLoading] = useState(false);
 
   const requestLocation = () => {
@@ -29,14 +32,20 @@ export const LocationStepPage: React.FC = () => {
       () => {
         setLoading(false);
         setLocationEnabled(false);
-      }
+      },
     );
   };
 
   const handleFinish = async () => {
     try {
-      await submitOnboarding();
-      navigate("/onboarding/success");
+      const createdUser = await submitOnboarding();
+      const role = createdUser?.role || data.role;
+
+      if (role === "ORGANIZER") {
+        navigate("/onboarding/kyc");
+      } else {
+        navigate("/onboarding/success");
+      }
     } catch {
       // Error message is exposed through useOnboarding()
     }
@@ -66,7 +75,8 @@ export const LocationStepPage: React.FC = () => {
           transition={{ duration: 0.35, delay: 0.1 }}
           className="mt-3 text-sm text-neutral-400"
         >
-          Allow location access so we can show you the best events happening around you.
+          Allow location access so we can show you the best events happening
+          around you.
         </motion.p>
 
         <div className="mt-10 flex flex-col items-center space-y-5">
@@ -77,8 +87,12 @@ export const LocationStepPage: React.FC = () => {
             disabled={loading || isSubmitting}
             whileTap={{ scale: 0.98 }}
             animate={{
-              borderColor: locationEnabled ? "rgba(16, 185, 129, 0.8)" : "rgba(38, 38, 38, 1)",
-              backgroundColor: locationEnabled ? "rgba(6, 78, 59, 0.4)" : "rgba(23, 23, 23, 0.7)",
+              borderColor: locationEnabled
+                ? "rgba(16, 185, 129, 0.8)"
+                : "rgba(38, 38, 38, 1)",
+              backgroundColor: locationEnabled
+                ? "rgba(6, 78, 59, 0.4)"
+                : "rgba(23, 23, 23, 0.7)",
               color: locationEnabled ? "#6ee7b7" : "#ffffff",
               boxShadow: locationEnabled
                 ? "0 0 24px rgba(16, 185, 129, 0.3)"

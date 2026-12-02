@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { apiClient } from "@/lib/api-client";
 import { useAuth, User } from "./AuthContext";
 
+export type VerificationStatus = "unverified" | "pending" | "verified";
+
 export interface OnboardingData {
   username?: string;
   avatarUrl?: string;
@@ -19,6 +21,8 @@ export interface OnboardingData {
   role?: "ATTENDEE" | "ORGANIZER";
   location?: string;
   interests?: string[];
+  isVerified?: VerificationStatus;
+  stripeAdded?: boolean;
   [key: string]: unknown;
 }
 
@@ -124,10 +128,20 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   ): Promise<User | undefined> => {
     setIsSubmitting(true);
     setError(null);
-    const payload = { ...data, ...overrideFields };
+    const merged = { ...data, ...overrideFields };
+    const resolvedRole = merged.role || "ATTENDEE";
+    const defaultStatus: VerificationStatus =
+      resolvedRole === "ORGANIZER" ? "unverified" : "verified";
 
-    console.log('payload from noboarding', payload);
-    
+    const payload = {
+      ...merged,
+      role: resolvedRole,
+      isVerified: merged.isVerified ?? defaultStatus,
+      stripeAdded:
+        typeof merged.stripeAdded === "boolean" ? merged.stripeAdded : false,
+    };
+
+    console.log("payload from noboarding", payload);
 
     try {
       const response = await apiClient.post("/onboarding/complete", payload);
@@ -141,7 +155,8 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
       return receivedUser;
     } catch (err: any) {
-      const message = err?.message || "Failed to complete onboarding. Please try again.";
+      const message =
+        err?.message || "Failed to complete onboarding. Please try again.";
       setError(message);
       throw err;
     } finally {

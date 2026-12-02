@@ -33,6 +33,7 @@ export interface User {
   countryCode?: string | null;
   location?: string | null;
   role: "ATTENDEE" | "ORGANIZER" | "SCANNER" | "ADMIN" | string;
+  isVerified: boolean | null;
   organizerBalance?: OrganizerBalance | null;
   createdAt?: string;
 }
