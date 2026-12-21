@@ -437,6 +437,13 @@ export const EventDetailsPage: React.FC = () => {
 
   const flyerSrc = eventData.flyerUrl || eventData.bannerUrl;
   const startDateRaw = eventData.startDate || eventData.schedule?.startDate;
+  const endDateRaw = eventData.endDate || eventData.schedule?.endDate;
+  const fmtWhen = (v?: string) =>
+    v
+      ? new Date(v).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : null;
+  const salesOpenLabel = fmtWhen(eventData.ticketSalesStart);
+  const salesCloseLabel = fmtWhen(eventData.ticketSalesEnd);
   const cityLabel =
     eventData.city ||
     eventData.location?.city ||
@@ -573,11 +580,11 @@ export const EventDetailsPage: React.FC = () => {
                 <Calendar className="h-4 w-4 text-neutral-400 shrink-0" />
                 <div>
                   <p className="font-semibold text-white">
-                    {startDateRaw
-                      ? new Date(startDateRaw).toLocaleDateString()
-                      : "Date TBA"}
+                    {startDateRaw ? fmtWhen(startDateRaw) : "Date TBA"}
                   </p>
-                  <p className="text-[11px] text-neutral-400">Scheduled Date</p>
+                  <p className="text-[11px] text-neutral-400">
+                    Event{endDateRaw ? ` · ends ${fmtWhen(endDateRaw)}` : ""}
+                  </p>
                 </div>
               </div>
 
@@ -585,9 +592,11 @@ export const EventDetailsPage: React.FC = () => {
                 <Clock className="h-4 w-4 text-neutral-400 shrink-0" />
                 <div>
                   <p className="font-semibold text-white">
-                    {eventData.schedule?.type || "One-time"}
+                    {salesOpenLabel && salesCloseLabel
+                      ? `${salesOpenLabel} → ${salesCloseLabel}`
+                      : "Not scheduled"}
                   </p>
-                  <p className="text-[11px] text-neutral-400">Schedule Type</p>
+                  <p className="text-[11px] text-neutral-400">Ticket sales</p>
                 </div>
               </div>
 

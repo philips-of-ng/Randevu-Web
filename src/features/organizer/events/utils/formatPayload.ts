@@ -1,76 +1,70 @@
-import { CreateEventFormData } from "../create/types";
+import type { CreateEventFormData } from "../create/types";
+import { getEventWindow, getSalesWindow, toLocalDate } from "../create/lib/schedule";
+import { tierPrice } from "../create/lib/validation";
 
-export const formatEventPayload = (formData: CreateEventFormData & { tiers?: any[] }) => {
-  const startDateTime = formData.startDate && formData.startTime
-     ? new Date(`${formData.startDate}T${formData.startTime}`).toISOString()
-     : formData.startDate ? new Date(formData.startDate).toISOString() : new Date().toISOString();
-     
-  const endDateTime = formData.endDate && formData.endTime
-     ? new Date(`${formData.endDate}T${formData.endTime}`).toISOString()
-     : formData.endDate ? new Date(formData.endDate).toISOString() : new Date(Date.now() + 86400000 * 7).toISOString();
+/**
+ * Builds the POST /events body. Dates are sent as full ISO timestamps (the organizer's
+ * local time converted to UTC). startTime/endTime are deliberately not sent: the API
+ * would re-apply them as UTC hours and shift the event.
+ *
+ * Call only after validation has passed.
+ */
+export const formatEventPayload = (f: CreateEventFormData, now: Date = new Date()) => {
+  const { start, end } = getEventWindow(f);
+  if (!start || !end) throw new Error("Set the event's start and end before publishing.");
 
-  // Ensure salesEnd is strictly after salesStart to pass backend validation
-  const salesStartIso = new Date().toISOString(); // Tickets go on sale immediately
-  const salesEndIso = endDateTime > salesStartIso 
-    ? endDateTime 
-    : new Date(new Date(salesStartIso).getTime() + 86400000 * 7).toISOString();
+  const { salesStart, salesEnd } = getSalesWindow(f, now);
+  if (!salesStart || !salesEnd) throw new Error("Set when ticket sales open and close.");
 
-  const formattedTiers = formData.ticketType === "multiple" && formData.tiers && formData.tiers.length > 0
-    ? formData.tiers.map((t) => ({
-        name: t.name || "General Admission",
-        price: parseFloat(t.price) || 0,
-        totalCapacity: parseInt(t.quantity) || 100,
-        orderLimit: parseInt(t.orderLimit) || 5,
-        benefits: t.benefits || [],
-        salesStart: salesStartIso,
-        salesEnd: salesEndIso,
-      }))
-    : [
-        {
-          name: formData.ticketTitle || "General Admission",
-          price: parseFloat(formData.ticketPrice) || 0,
-          totalCapacity: parseInt(formData.ticketQuantity) || 100,
-          orderLimit: parseInt(formData.orderLimit) || 5,
-          benefits: formData.benefits || ["Standard Entry"],
-          salesStart: salesStartIso,
-          salesEnd: salesEndIso,
-        },
-      ];
+  const ticketTiers = f.tiers.map((t) => {
+    let tierStart = salesStart;
+    let tierEnd = salesEnd;
+    if (t.customWindow) {
+      const ts = toLocalDate(t.salesStartDate, t.salesStartTime);
+      const te = toLocalDate(t.salesEndDate, t.salesEndTime);
+      // Stay inside the event-wide window (the API rejects tiers outside it).
+      if (ts && ts > salesStart) tierStart = ts;
+      if (te && te < salesEnd) tierEnd = te;
+    }
+    const description = t.description.trim();
+    return {
+      name: t.name.trim(),
+      ...(description ? { description } : {}),
+      price: tierPrice(t),
+      totalCapacity: parseInt(t.quantity, 10),
+      maxPerOrder: parseInt(t.maxPerOrder, 10),
+      benefits: t.benefits.map((b) => b.trim()).filter(Boolean),
+      salesStart: tierStart.toISOString(),
+      salesEnd: tierEnd.toISOString(),
+    };
+  });
 
-  const firstTier = formattedTiers[0];
+  const location = f.isVirtual
+    ? { streetAddress: "Online event", city: "Online", stateCountry: f.stateCountry.trim() || undefined, isVirtual: true }
+    : {
+        streetAddress: f.streetAddress.trim() || f.venueName.trim(),
+        city: f.city.trim(),
+        stateCountry: f.stateCountry.trim() || undefined,
+        isVirtual: false,
+      };
 
   return {
-    title: formData.title.trim(),
-    description: formData.description.trim(),
-    eventType: formData.eventType,
-    location: {
-      streetAddress: formData.streetAddress,
-      city: formData.city,
-      stateCountry: formData.stateCountry,
-      isVirtual: formData.isVirtual,
-    },
+    title: f.title.trim(),
+    description: f.description.trim(),
+    eventType: f.eventType,
+    ...(!f.isVirtual && f.venueName.trim() ? { venue: f.venueName.trim() } : {}),
+    location,
     schedule: {
-      type: formData.scheduleType,
-      startDate: startDateTime,
-      endDate: endDateTime,
+      type: f.scheduleType,
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
     },
-    flyerUrl: formData.flyerUrl,
-
-    ticketTitle: firstTier.name,
-    ticketPrice: firstTier.price,
-    ticketQuantity: firstTier.totalCapacity,
-    ticketTiers: formattedTiers,
-
+    flyerUrl: f.flyerUrl,
     ticketing: {
-      type: formData.ticketType,
-      ticketTiers: formattedTiers,
-      tiers: formattedTiers,
+      type: ticketTiers.length > 1 ? "multiple" : "single",
+      salesStart: salesStart.toISOString(),
+      salesEnd: salesEnd.toISOString(),
     },
-
-    administration: {
-      collaborators: formData.collaborators || [],
-      isPrivate: formData.isPrivate || false,
-      requireApproval: formData.requireApproval || false,
-    },
+    ticketTiers,
   };
 };

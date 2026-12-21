@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
-import { normalizeBackendEvent } from "../utils/normalizeEvent";
+import { getTierSaleStatus, normalizeBackendEvent, type SaleStatus } from "../utils/normalizeEvent";
 
 interface TicketTier {
   id: string;
@@ -19,6 +19,17 @@ interface TicketTier {
   price: number;
   quantity: number;
   benefits?: string[];
+  salesStart?: string;
+  salesEnd?: string;
+}
+
+function saleNote(status: SaleStatus): string {
+  if (status.state === "upcoming" && status.opensAt) {
+    return `on sale ${status.opensAt.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+  }
+  if (status.state === "ended") return "sales ended";
+  if (status.state === "sold-out") return "sold out";
+  return "";
 }
 
 interface PublicEventDetail {
@@ -39,6 +50,8 @@ interface PublicEventDetail {
     type: string;
   };
   tiers?: TicketTier[];
+  ticketSalesStart?: string;
+  ticketSalesEnd?: string;
   organizer?: {
     name?: string;
     email?: string;
@@ -94,7 +107,11 @@ export const AttendeeEventDetailPage: React.FC = () => {
         setEvent(formattedEvent);
 
         if (formattedEvent.tiers?.length > 0) {
-          setSelectedTierId(formattedEvent.tiers[0].id);
+          // Prefer a tier that can be bought right now (e.g. skip an ended early-bird).
+          const buyable = formattedEvent.tiers.find(
+            (t: TicketTier) => getTierSaleStatus(t, formattedEvent).state === "on-sale",
+          );
+          setSelectedTierId((buyable || formattedEvent.tiers[0]).id);
         } else {
           setSelectedTierId(null);
         }
@@ -232,6 +249,18 @@ export const AttendeeEventDetailPage: React.FC = () => {
     ? Math.min(...event.tiers.map((t) => t.price))
     : 0;
 
+  const selectedTier = event.tiers?.find((t) => t.id === selectedTierId);
+  const selectedStatus = selectedTier ? getTierSaleStatus(selectedTier, event) : null;
+  const canBuy = !selectedStatus || selectedStatus.state === "on-sale";
+  const buyLabel =
+    selectedStatus?.state === "upcoming"
+      ? "Not on sale yet"
+      : selectedStatus?.state === "ended"
+      ? "Sales ended"
+      : selectedStatus?.state === "sold-out"
+      ? "Sold out"
+      : "Buy Now";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -363,21 +392,29 @@ export const AttendeeEventDetailPage: React.FC = () => {
                 onChange={(e) => setSelectedTierId(e.target.value)}
                 className="w-full rounded-2xl border border-neutral-800 bg-neutral-950 px-3.5 py-3 text-xs font-medium text-white outline-none focus:border-neutral-600 cursor-pointer truncate"
               >
-                {event.tiers?.map((tier) => (
-                  <option key={tier.id} value={tier.id}>
-                    {tier.title} — ${tier.price} ({tier.quantity} left)
-                  </option>
-                ))}
+                {event.tiers?.map((tier) => {
+                  const note = saleNote(getTierSaleStatus(tier, event));
+                  return (
+                    <option key={tier.id} value={tier.id}>
+                      {tier.title} — ${tier.price} ({note || `${tier.quantity} left`})
+                    </option>
+                  );
+                })}
               </select>
+              {selectedStatus?.state === "upcoming" && (
+                <p className="mt-1.5 text-[11px] text-amber-300">
+                  Tickets go on sale {saleNote(selectedStatus).replace("on sale ", "")}.
+                </p>
+              )}
             </div>
 
             <button
               type="button"
-              disabled={!selectedTierId || isReserving}
+              disabled={!selectedTierId || isReserving || !canBuy}
               onClick={handleStartReservation}
               className="w-full sm:w-auto shrink-0 rounded-2xl bg-cyan-500 px-6 py-3 text-xs font-semibold tracking-wide text-black hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer shadow-lg shadow-cyan-500/20"
             >
-              {isReserving ? "Locking..." : "Buy Now"}
+              {isReserving ? "Locking..." : buyLabel}
             </button>
           </div>
 

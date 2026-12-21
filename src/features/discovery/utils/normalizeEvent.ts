@@ -39,6 +39,8 @@ export function normalizeBackendEvent(raw: any) {
         ? t.quantity
         : t.totalCapacity || 0,
     benefits: Array.isArray(t.benefits) ? t.benefits : [],
+    salesStart: t.salesStart || undefined,
+    salesEnd: t.salesEnd || undefined,
   }));
 
   return {
@@ -64,9 +66,33 @@ export function normalizeBackendEvent(raw: any) {
     },
     tiers,
     ticketTiers: rawTiers,
+    ticketSalesStart: evt.ticketSalesStart || undefined,
+    ticketSalesEnd: evt.ticketSalesEnd || undefined,
     organizerName:
       evt.organizer?.fullName ||
       evt.organizer?.name ||
       "Verified Creator",
   };
+}
+export type SaleStatus = { state: "on-sale" | "upcoming" | "ended" | "sold-out"; opensAt?: Date };
+
+/** Whether a tier can be bought right now, honouring both the tier and event sales windows. */
+export function getTierSaleStatus(
+  tier: { quantity?: number; salesStart?: string; salesEnd?: string },
+  event?: { ticketSalesStart?: string; ticketSalesEnd?: string },
+  now: Date = new Date(),
+): SaleStatus {
+  const parse = (v?: string) => {
+    if (!v) return null;
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const starts = [parse(tier.salesStart), parse(event?.ticketSalesStart)].filter(Boolean) as Date[];
+  const ends = [parse(tier.salesEnd), parse(event?.ticketSalesEnd)].filter(Boolean) as Date[];
+  const opensAt = starts.length ? new Date(Math.max(...starts.map((d) => d.getTime()))) : undefined;
+  const closesAt = ends.length ? new Date(Math.min(...ends.map((d) => d.getTime()))) : undefined;
+  if (closesAt && now > closesAt) return { state: "ended" };
+  if (opensAt && now < opensAt) return { state: "upcoming", opensAt };
+  if (typeof tier.quantity === "number" && tier.quantity <= 0) return { state: "sold-out" };
+  return { state: "on-sale" };
 }
