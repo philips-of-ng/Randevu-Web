@@ -14,11 +14,11 @@ export const DarkOutlineButton: React.FC<DarkOutlineButtonProps> = ({
 }) => {
   return (
     <button
-      className={`inline-flex items-center gap-2 rounded-sm border border-red-600/70 bg-black/40 px-3.5 py-2 text-xs font-medium text-white transition-all duration-200 hover:border-red-500 hover:bg-red-950/20 active:scale-95 ${className}`}
+      className={`inline-flex items-center gap-2 rounded-xl border border-red-600/50 bg-black/50 px-3.5 py-2 text-xs font-medium text-white backdrop-blur-sm transition-all duration-200 hover:border-red-400 hover:bg-red-950/25 hover:text-white active:scale-95 ${className}`}
       {...props}
     >
       <span>{label}</span>
-      {icon && <span className="text-neutral-400">{icon}</span>}
+      {icon && <span className="text-neutral-300">{icon}</span>}
     </button>
   );
 };

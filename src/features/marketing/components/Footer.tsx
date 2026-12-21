@@ -28,7 +28,7 @@ export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="w-full border-t border-neutral-900 bg-black font-sans text-neutral-400">
+    <footer className="w-full border-t border-neutral-900 bg-[#050506] font-sans text-neutral-400">
       <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
         {/* Top Row: Brand & Multi-column Links */}
         <motion.div

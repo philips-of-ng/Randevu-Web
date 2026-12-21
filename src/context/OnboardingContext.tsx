@@ -30,7 +30,7 @@ interface OnboardingContextType {
   data: OnboardingData;
   updateData: (fields: Partial<OnboardingData>) => void;
   resetData: () => void;
-  sendOtp: (email: string, phone: string, channel?: "sms" | "email") => Promise<string | undefined>;
+  sendOtp: (email: string, phone?: string, channel?: "sms" | "email") => Promise<string | undefined>;
   verifyOtp: (otp: string) => Promise<void>;
   submitOnboarding: (overrideFields?: Partial<OnboardingData>) => Promise<User | undefined>;
   isSubmitting: boolean;
@@ -39,6 +39,10 @@ interface OnboardingContextType {
 }
 
 const STORAGE_KEY = "randevu_onboarding_draft";
+
+/** The backend rejects signup with this message when the email OTP is missing or expired (15 min). */
+export const isEmailVerificationRequiredError = (err: unknown): boolean =>
+  err instanceof Error && /verify your email/i.test(err.message);
 
 const OnboardingContext = createContext<OnboardingContextType | undefined>(undefined);
 
@@ -78,15 +82,16 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const sendOtp = async (
     email: string,
-    phone: string,
-    channel: "sms" | "email" = "sms"
+    phone?: string,
+    channel: "sms" | "email" = "email"
   ): Promise<string | undefined> => {
     setIsSubmitting(true);
     setError(null);
     try {
+      // Signup requires an email-channel code; SMS only verifies a phone.
       const response = await apiClient.post("/auth/send-otp", {
         email,
-        phone,
+        ...(channel === "sms" ? { phone } : {}),
         channel,
       });
       const devOtp = response.data?.devOtp || response.data?.data?.devOtp;
@@ -110,12 +115,14 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     try {
       await apiClient.post("/auth/verify-otp", {
         email: data.email,
-        phone: data.phone,
         otp: otpCode,
+        channel: "email",
       });
-      updateData({ otp: otpCode });
+      // The code is single-use: once verified, the backend remembers the email
+      // for 15 minutes, so we don't resend it with /onboarding/complete.
+      updateData({ otp: undefined, devOtp: undefined, emailVerifiedAt: Date.now() });
     } catch (err: any) {
-      const message = err?.message || "Invalid or expired 4-digit code.";
+      const message = err?.message || "Invalid or expired 6-digit code.";
       setError(message);
       throw err;
     } finally {
@@ -133,15 +140,16 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const defaultStatus: VerificationStatus =
       resolvedRole === "ORGANIZER" ? "unverified" : "verified";
 
+    // Never send a consumed OTP (it would count as a failed attempt) or client-only fields.
+    const { otp: _otp, devOtp: _devOtp, emailVerifiedAt: _verifiedAt, ...rest } = merged;
+
     const payload = {
-      ...merged,
+      ...rest,
       role: resolvedRole,
       isVerified: merged.isVerified ?? defaultStatus,
       stripeAdded:
         typeof merged.stripeAdded === "boolean" ? merged.stripeAdded : false,
     };
-
-    console.log("payload from noboarding", payload);
 
     try {
       const response = await apiClient.post("/onboarding/complete", payload);

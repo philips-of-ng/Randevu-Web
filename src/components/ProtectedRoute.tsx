@@ -1,6 +1,12 @@
 import React from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import {
+  getDefaultRouteForUser,
+  getOrganizerVerificationRoute,
+  isOrganizerVerified,
+  normalizeRole,
+} from "@/lib/auth-routing";
 
 interface ProtectedRouteProps {
   redirectTo?: string;
@@ -9,7 +15,7 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
-  redirectTo = "/onboarding",
+  redirectTo = "/login",
   allowedRoles,
   children,
 }) => {
@@ -28,20 +34,19 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/" replace />;
+  const userRole = normalizeRole(user.role);
+  const normalizedAllowed = allowedRoles?.map(normalizeRole);
+
+  if (normalizedAllowed && !normalizedAllowed.includes(userRole)) {
+    return <Navigate to={getDefaultRouteForUser(user)} replace />;
   }
 
   if (
-    user.role === "ORGANIZER" &&
-    user.isVerified !== "verified" &&
+    userRole === "ORGANIZER" &&
+    !isOrganizerVerified(user) &&
     !location.pathname.startsWith("/onboarding")
   ) {
-    const target =
-      user.isVerified === "pending"
-        ? "/onboarding/verification-pending"
-        : "/onboarding/kyc";
-    return <Navigate to={target} replace />;
+    return <Navigate to={getOrganizerVerificationRoute(user)} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;

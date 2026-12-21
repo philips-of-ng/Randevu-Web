@@ -51,7 +51,7 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
           onChange={(e) => onLocationChange(e.target.value)}
           placeholder="Type location (e.g. Ibadan)"
-          className="w-full rounded-2xl border border-neutral-800 bg-[#141416] py-2.5 pl-10 pr-8 text-xs font-medium text-white placeholder-neutral-500 outline-none focus:border-neutral-600 transition-colors"
+          className="w-full rounded-2xl border border-neutral-800 bg-[#141416] py-2.5 pl-10 pr-8 text-xs font-medium text-white placeholder-neutral-500 outline-none transition-colors focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
         />
         {locationValue && (
           <button
@@ -90,7 +90,7 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
       {/* Full-Area Clickable Date Input */}
       <div
         onClick={openDatePicker}
-        className="relative flex-1 sm:w-48 flex items-center rounded-2xl border border-neutral-800 bg-[#141416] px-3.5 py-2.5 text-xs font-medium text-white hover:border-neutral-700 focus-within:border-neutral-600 transition-colors cursor-pointer"
+        className="relative flex-1 sm:w-48 flex items-center rounded-2xl border border-neutral-800 bg-[#141416] px-3.5 py-2.5 text-xs font-medium text-white hover:border-red-500/40 focus-within:border-red-500/50 transition-colors cursor-pointer"
       >
         <Calendar className="pointer-events-none mr-2.5 h-4 w-4 shrink-0 text-rose-400" />
         <input

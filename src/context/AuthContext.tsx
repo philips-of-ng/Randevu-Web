@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { apiClient } from "../lib/api-client";
+import { clearGateEventId } from "../lib/gate-session";
 
 export interface LoginInput {
   email: string;
@@ -13,6 +14,8 @@ export interface RegisterInput {
   fullName?: string;
   phoneNumber?: string;
   role?: "ATTENDEE" | "ORGANIZER";
+  /** 6-digit email OTP. Required unless the email was already verified via /auth/verify-otp. */
+  otp?: string;
   [key: string]: unknown;
 }
 
@@ -26,14 +29,18 @@ export interface User {
   id: string;
   email: string;
   username?: string;
+  name?: string;
   fullName: string;
   avatarUrl?: string | null;
   birthday?: string | null;
   phoneNumber?: string | null;
+  phone?: string | null;
+  bio?: string | null;
   countryCode?: string | null;
   location?: string | null;
   role: "ATTENDEE" | "ORGANIZER" | "SCANNER" | "ADMIN" | string;
-  isVerified: boolean | null;
+  isVerified: boolean | "unverified" | "pending" | "verified" | null;
+  stripeAdded?: boolean;
   organizerBalance?: OrganizerBalance | null;
   createdAt?: string;
 }
@@ -114,6 +121,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn("[AuthContext] login warning: Response succeeded but token was missing!");
       }
 
+      // A normal sign-in ends any door-staff (gate) session on this device.
+      clearGateEventId();
       setAuthSession(receivedToken, receivedUser);
       console.info("[AuthContext] Step: login completed successfully for user:", receivedUser?.email);
       return receivedUser;
@@ -147,6 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     console.info("[AuthContext] Step: logout triggered. Clearing storage and redirecting...");
     localStorage.removeItem("randevu_token");
+    clearGateEventId();
     setToken(null);
     setUser(null);
     window.location.href = "/";

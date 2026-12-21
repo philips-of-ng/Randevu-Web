@@ -2,6 +2,10 @@
 
 @theme {
   --color-brand-red: #E8202A;
+  --color-brand-red-dark: #b30000;
+  --color-surface: #0a0a0b;
+  --color-surface-2: #141416;
+  --color-surface-3: #1a1a1d;
 
   /* Font mappings */
   --font-serif: "Karma", serif;
@@ -13,9 +17,20 @@
   color-scheme: dark;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: #000000;
+  color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: #E8202A;
   color: #ffffff;
 }
 
@@ -37,4 +52,10 @@ body {
   display: flex;
   width: max-content;
   animation: marquee 25s linear infinite;
+}
+
+@utility brand-panel {
+  background: linear-gradient(180deg, rgba(20,20,22,0.92), rgba(10,10,11,0.96));
+  border: 1px solid rgba(64,64,64,0.45);
+  backdrop-filter: blur(14px);
 }

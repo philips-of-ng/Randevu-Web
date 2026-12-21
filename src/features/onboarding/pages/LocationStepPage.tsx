@@ -2,11 +2,14 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { OnboardingContinueButton } from "../components/ContinueBtn";
-import { useOnboarding } from "@/context/OnboardingContext";
+import {
+  useOnboarding,
+  isEmailVerificationRequiredError,
+} from "@/context/OnboardingContext";
 
 export const LocationStepPage: React.FC = () => {
   const navigate = useNavigate();
-  const { data, updateData, submitOnboarding, isSubmitting, error } =
+  const { data, updateData, submitOnboarding, sendOtp, isSubmitting, error } =
     useOnboarding();
   const [locationEnabled, setLocationEnabled] = useState(
     Boolean(data.location),
@@ -46,8 +49,23 @@ export const LocationStepPage: React.FC = () => {
       } else {
         navigate("/onboarding/success");
       }
-    } catch {
-      // Error message is exposed through useOnboarding()
+    } catch (err) {
+      // Email verification lasts 15 minutes. If it lapsed, send a fresh code
+      // and come back here once it's confirmed.
+      if (isEmailVerificationRequiredError(err) && data.email) {
+        try {
+          await sendOtp(String(data.email), undefined, "email");
+          navigate("/onboarding/step-5", {
+            state: {
+              returnTo: "/onboarding/step-8",
+              notice: "Your email verification expired. We sent you a new code.",
+            },
+          });
+        } catch {
+          // sendOtp sets the error shown by useOnboarding()
+        }
+      }
+      // Other errors are exposed through useOnboarding()
     }
   };
 

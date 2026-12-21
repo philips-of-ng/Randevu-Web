@@ -32,17 +32,12 @@ const itemVariants: Variants = {
 export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({ onCreateEvent }) => {
   return (
     <section className="relative w-full overflow-hidden bg-black px-4 py-24 text-white sm:py-36">
-      {/* Animated soft ambient center underglow */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
       <motion.div
         initial={{ opacity: 0, scale: 0.8 }}
         whileInView={{ opacity: 1, scale: [0.85, 1.1, 1] }}
         viewport={{ once: true }}
-        transition={{
-          duration: 3,
-          ease: 'easeInOut',
-          repeat: Infinity,
-          repeatType: 'mirror',
-        }}
+        transition={{ duration: 3, ease: 'easeInOut', repeat: Infinity, repeatType: 'mirror' }}
         className="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#E8202A]/15 blur-[120px]"
       />
 
@@ -53,7 +48,6 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({ onCreateEvent 
         viewport={{ once: true, margin: '-60px' }}
         className="relative z-10 mx-auto flex max-w-3xl flex-col items-center text-center"
       >
-        {/* Karma Heading */}
         <motion.h2
           variants={itemVariants}
           className="font-serif text-3xl font-normal leading-[1.18] tracking-tight text-white sm:text-5xl md:text-6xl"
@@ -62,14 +56,11 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({ onCreateEvent 
           <br />
           in under 2 minutes
         </motion.h2>
+        <motion.p variants={itemVariants} className="mt-4 max-w-xl text-sm text-neutral-400">
+          Build beautiful event pages, sell tickets, and manage entry with the same premium Randevu experience.
+        </motion.p>
 
-        {/* Glow Red Action Button Container with spring micro-interaction */}
-        <motion.div
-          variants={itemVariants}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.97 }}
-          className="mt-8 sm:mt-10"
-        >
+        <motion.div variants={itemVariants} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} className="mt-8 sm:mt-10">
           <GlowRedButton
             label="Create Event"
             className="!px-6 !py-3 font-sans !text-sm font-medium"

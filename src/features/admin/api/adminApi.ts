@@ -1,0 +1,135 @@
+import { apiClient } from "@/lib/api-client";
+import type {
+  AdminEvent,
+  AdminGuest,
+  AdminOrder,
+  AnalyticsOverview,
+  EventAnalytics,
+  KycDocument,
+  KycDocumentUrl,
+  KycListResult,
+  KycReviewResult,
+  KycStatus,
+  TicketInspectResult,
+  TicketStats,
+  TicketVerifyResult,
+} from "../types";
+
+type Raw = Record<string, unknown>;
+const asObj = (v: unknown): Raw => (v && typeof v === "object" ? (v as Raw) : {});
+function pickData<T>(res: { data: unknown }): T {
+  const raw = asObj(res.data);
+  return (raw.data ?? raw.event ?? raw.order ?? raw.ticket ?? raw.user ?? raw) as T;
+}
+function pickList<T>(res: { data: unknown }, keys: string[] = []): T[] {
+  const raw = asObj(res.data);
+  for (const k of keys) { const v = raw[k]; if (Array.isArray(v)) return v as T[]; }
+  if (Array.isArray(raw.data)) return raw.data as T[];
+  if (Array.isArray(res.data)) return (res.data as unknown[]) as T[];
+  return [];
+}
+export function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  const raw = asObj(err);
+  const resp = asObj(raw.response);
+  const data = asObj(resp.data);
+  return (typeof data.message === "string" && data.message) || (typeof raw.message === "string" && raw.message) || fallback;
+}
+
+// Events (ADMIN-privileged per event.routes.ts)
+export async function getEventById(id: string): Promise<AdminEvent> {
+  return pickData<AdminEvent>(await apiClient.get(`/events/${encodeURIComponent(id)}`));
+}
+export async function getEventGuests(id: string): Promise<AdminGuest[]> {
+  const res = await apiClient.get(`/events/${encodeURIComponent(id)}/guests`);
+  return pickList<AdminGuest>(res, ["guests"]);
+}
+export async function createEvent(payload: Record<string, unknown>): Promise<AdminEvent> {
+  return pickData<AdminEvent>(await apiClient.post("/events", payload));
+}
+export async function updateEvent(id: string, payload: Record<string, unknown>): Promise<AdminEvent> {
+  return pickData<AdminEvent>(await apiClient.patch(`/events/${encodeURIComponent(id)}`, payload));
+}
+export async function deleteEvent(id: string): Promise<void> {
+  await apiClient.delete(`/events/${encodeURIComponent(id)}`);
+}
+export async function createEventTier(eventId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return pickData<Record<string, unknown>>(await apiClient.post(`/events/${encodeURIComponent(eventId)}/tiers`, payload));
+}
+
+// Orders
+export async function getOrderById(id: string): Promise<AdminOrder> {
+  return pickData<AdminOrder>(await apiClient.get(`/orders/${encodeURIComponent(id)}`));
+}
+
+// Tickets & Check-in
+export async function verifyTicket(payload: { qrSignature?: string; ticketCode?: string; eventId?: string }): Promise<TicketVerifyResult> {
+  return pickData<TicketVerifyResult>(await apiClient.post("/tickets/verify", payload));
+}
+export async function inspectTicket(qrSignature: string): Promise<TicketInspectResult> {
+  return pickData<TicketInspectResult>(await apiClient.get(`/tickets/inspect/${encodeURIComponent(qrSignature)}`));
+}
+export async function getTicketStats(eventId: string): Promise<TicketStats> {
+  return pickData<TicketStats>(await apiClient.get(`/tickets/stats/${encodeURIComponent(eventId)}`));
+}
+
+// Analytics
+export async function getAnalyticsOverview(): Promise<AnalyticsOverview> {
+  return pickData<AnalyticsOverview>(await apiClient.get("/analytics/overview"));
+}
+export async function getEventAnalytics(eventId: string): Promise<EventAnalytics> {
+  return pickData<EventAnalytics>(await apiClient.get(`/analytics/event/${encodeURIComponent(eventId)}`));
+}
+
+// KYC review (ADMIN only). Door staff are managed by each event's organizer, not here.
+export async function adminListKyc(params: { status?: KycStatus; page?: number; limit?: number }): Promise<KycListResult> {
+  const res = await apiClient.get("/admin/kyc", { params });
+  const raw = asObj(res.data);
+  const items = pickList<KycDocument>(res, ["documents", "kyc"]);
+  const p = asObj(raw.pagination);
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const limit = num(p.limit, params.limit ?? 20);
+  const total = num(p.total, items.length);
+  return { items, page: num(p.page, params.page ?? 1), limit, total, totalPages: num(p.totalPages, Math.max(1, Math.ceil(total / limit))) };
+}
+/** Signed link valid ~2 minutes. Fetch on demand; never cache. */
+export async function getKycDocUrl(docId: string): Promise<KycDocumentUrl> {
+  return pickData<KycDocumentUrl>(await apiClient.get(`/admin/kyc/${encodeURIComponent(docId)}/url`));
+}
+export async function reviewKyc(submissionId: string, status: "approved" | "rejected"): Promise<KycReviewResult & { message?: string }> {
+  const res = await apiClient.patch(`/admin/kyc/${encodeURIComponent(submissionId)}/review`, { status });
+  const raw = asObj(res.data);
+  const data = pickData<KycReviewResult>(res);
+  return { ...data, message: typeof raw.message === "string" ? raw.message : undefined };
+}
+
+// Scoped to acting admin's organizer context (req.user.userId)
+export async function getMyOrganizerEvents(): Promise<AdminEvent[]> {
+  const res = await apiClient.get("/organizer/events");
+  return pickList<AdminEvent>(res, ["events"]);
+}
+export async function getMyOrganizerAnalytics(): Promise<Record<string, unknown>> {
+  return pickData<Record<string, unknown>>(await apiClient.get("/organizer/analytics"));
+}
+export async function exportMyOrganizerAnalytics(): Promise<Blob> {
+  const res = await apiClient.get("/organizer/analytics/export", { responseType: "blob" });
+  return res.data as Blob;
+}
+export async function getMyOrganizerActivities(): Promise<Array<Record<string, unknown>>> {
+  const res = await apiClient.get("/organizer/activities");
+  return pickList<Record<string, unknown>>(res, ["activities"]);
+}
+
+// /api/admin/* (best-effort discovery; endpoints may vary by backend)
+export async function adminListEvents(params?: Record<string, string | number | undefined>): Promise<AdminEvent[]> {
+  try {
+    const res = await apiClient.get("/admin/events", { params });
+    return pickList<AdminEvent>(res, ["events"]);
+  } catch {
+    return getMyOrganizerEvents();
+  }
+}
+export async function adminListOrders(params?: Record<string, string | number | undefined>): Promise<AdminOrder[]> {
+  const res = await apiClient.get("/admin/orders", { params });
+  return pickList<AdminOrder>(res, ["orders"]);
+}

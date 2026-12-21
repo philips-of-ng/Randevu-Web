@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -11,6 +11,7 @@ import {
   Percent,
   RefreshCw,
   Unlink,
+  LayoutDashboard,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/context/AuthContext";
@@ -27,7 +28,10 @@ interface PayoutTransaction {
 
 interface PayoutSummary {
   stripeConnected: boolean;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
   stripeAccountId?: string | null;
+  currency: string;
   availableBalance: number;
   pendingBalance: number;
   totalNetEarnings: number;
@@ -39,7 +43,10 @@ interface PayoutSummary {
 
 const DEFAULT_SUMMARY: PayoutSummary = {
   stripeConnected: false,
+  chargesEnabled: false,
+  payoutsEnabled: false,
   stripeAccountId: null,
+  currency: "USD",
   availableBalance: 0,
   pendingBalance: 0,
   totalNetEarnings: 0,
@@ -49,6 +56,12 @@ const DEFAULT_SUMMARY: PayoutSummary = {
   transactions: [],
 };
 
+const getErrorMessage = (err: unknown, fallback: string) => {
+  if (err instanceof Error && err.message) return err.message;
+  const anyErr = err as { response?: { data?: { message?: string } }; message?: string };
+  return anyErr?.response?.data?.message || anyErr?.message || fallback;
+};
+
 export const PayoutsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, token, setAuthSession } = useAuth();
@@ -56,19 +69,27 @@ export const PayoutsPage: React.FC = () => {
   const [summary, setSummary] = useState<PayoutSummary>(DEFAULT_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
+  const [openingDashboard, setOpeningDashboard] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
 
+  const userRef = useRef(user);
+  const tokenRef = useRef(token);
+  userRef.current = user;
+  tokenRef.current = token;
+
   const syncUserStripeFlag = useCallback(
     (connected: boolean) => {
-      if (user && token && user.stripeAdded !== connected) {
-        setAuthSession(token, { ...user, stripeAdded: connected });
+      const currentUser = userRef.current;
+      const currentToken = tokenRef.current;
+      if (currentUser && currentToken && currentUser.stripeAdded !== connected) {
+        setAuthSession(currentToken, { ...currentUser, stripeAdded: connected });
       }
     },
-    [user, token, setAuthSession]
+    [setAuthSession]
   );
 
   const fetchSummary = useCallback(async () => {
@@ -76,32 +97,40 @@ export const PayoutsPage: React.FC = () => {
       setLoading(true);
       const res = await apiClient.get("/organizer/payouts/summary");
       const raw = res.data?.data || res.data || {};
+
+      const hasAccount = Boolean(raw.stripeAccountId);
       const connected = Boolean(
-        raw.stripeConnected ?? raw.stripeAdded ?? user?.stripeAdded
+        raw.stripeConnected ?? (hasAccount && (raw.chargesEnabled ?? true))
       );
+      const platformFeePercent = Number(raw.platformFeePercent ?? 12);
 
       setSummary({
         stripeConnected: connected,
+        chargesEnabled: Boolean(raw.chargesEnabled ?? connected),
+        payoutsEnabled: Boolean(raw.payoutsEnabled ?? connected),
         stripeAccountId: raw.stripeAccountId || null,
+        currency: String(raw.currency || "USD").toUpperCase(),
         availableBalance: Number(raw.availableBalance || 0),
         pendingBalance: Number(raw.pendingBalance || 0),
         totalNetEarnings: Number(raw.totalNetEarnings || 0),
         totalGrossSales: Number(raw.totalGrossSales || 0),
-        platformFeePercent: Number(raw.platformFeePercent ?? 12),
-        organizerSharePercent: Number(raw.organizerSharePercent ?? 88),
+        platformFeePercent,
+        organizerSharePercent: Number(
+          raw.organizerSharePercent ?? Math.max(0, 100 - platformFeePercent)
+        ),
         transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
       });
 
       syncUserStripeFlag(connected);
-    } catch {
-      setSummary((prev) => ({
-        ...prev,
-        stripeConnected: Boolean(user?.stripeAdded),
-      }));
+    } catch (err) {
+      setBanner({
+        type: "error",
+        message: getErrorMessage(err, "Failed to load payout summary."),
+      });
     } finally {
       setLoading(false);
     }
-  }, [user?.stripeAdded, syncUserStripeFlag]);
+  }, [syncUserStripeFlag]);
 
   const handleConnectStripe = useCallback(async () => {
     try {
@@ -115,45 +144,67 @@ export const PayoutsPage: React.FC = () => {
       }
 
       window.location.href = url;
-    } catch (err: any) {
+    } catch (err) {
       setConnecting(false);
       setBanner({
         type: "error",
-        message:
-          err?.response?.data?.message ||
-          err?.message ||
-          "Could not start Stripe onboarding.",
+        message: getErrorMessage(err, "Could not start Stripe onboarding."),
       });
     }
   }, []);
 
-  // Handle Stripe Account Links return (?connected=1 or ?refresh=1)
+  const handleOpenStripeDashboard = async () => {
+    try {
+      setOpeningDashboard(true);
+      setBanner(null);
+      const res = await apiClient.post("/organizer/stripe/dashboard-link");
+      const url = res.data?.url || res.data?.data?.url;
+      if (!url) {
+        throw new Error("No Stripe dashboard link returned by server.");
+      }
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setBanner({
+        type: "error",
+        message: getErrorMessage(err, "Could not open Stripe Express dashboard."),
+      });
+    } finally {
+      setOpeningDashboard(false);
+    }
+  };
+
+  // Guards against StrictMode's double effect run requesting two Stripe links.
+  const refreshHandledRef = useRef(false);
+
   useEffect(() => {
     const connectedParam = searchParams.get("connected");
     const refreshParam = searchParams.get("refresh");
 
     if (refreshParam === "1") {
-      setBanner({
-        type: "error",
-        message:
-          "Your Stripe onboarding link expired or needs refresh. Click 'Set Up Stripe Payouts' to generate a fresh link.",
-      });
+      // Stripe sends organizers here when the onboarding link expired:
+      // request a fresh link and send them straight back to Stripe.
       setSearchParams({}, { replace: true });
-      fetchSummary();
+      if (!refreshHandledRef.current) {
+        refreshHandledRef.current = true;
+        handleConnectStripe();
+        // Set after the call: handleConnectStripe clears the banner synchronously.
+        setBanner({
+          type: "success",
+          message: "Your Stripe onboarding link expired. Opening a fresh one...",
+        });
+      }
       return;
-    }
-
-    if (connectedParam === "1") {
+    } else if (connectedParam === "1") {
       setBanner({
         type: "success",
         message:
-          "Returned from Stripe. Checking your payout account status...",
+          "Returned from Stripe. Syncing your payout account status...",
       });
       setSearchParams({}, { replace: true });
     }
 
     fetchSummary();
-  }, [searchParams, setSearchParams, fetchSummary]);
+  }, [searchParams, setSearchParams, fetchSummary, handleConnectStripe]);
 
   const handleDisconnectStripe = async () => {
     try {
@@ -164,30 +215,38 @@ export const PayoutsPage: React.FC = () => {
       setSummary((prev) => ({
         ...prev,
         stripeConnected: false,
+        chargesEnabled: false,
+        payoutsEnabled: false,
         stripeAccountId: null,
       }));
       setBanner({
         type: "success",
         message: "Stripe payout account disconnected.",
       });
-    } catch (err: any) {
+    } catch (err) {
       setBanner({
         type: "error",
-        message:
-          err?.response?.data?.message ||
-          "Could not disconnect Stripe right now.",
+        message: getErrorMessage(err, "Could not disconnect Stripe right now."),
       });
     } finally {
       setDisconnecting(false);
     }
   };
 
-  const formatMoney = (amount: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 2,
-    }).format(amount);
+  const formatMoney = (amount: number) => {
+    try {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: summary.currency || "USD",
+        minimumFractionDigits: 2,
+      }).format(amount);
+    } catch {
+      return `${summary.currency} ${amount.toFixed(2)}`;
+    }
+  };
+
+  const isFullyReady =
+    summary.stripeConnected && summary.chargesEnabled && summary.payoutsEnabled;
 
   return (
     <motion.div
@@ -246,7 +305,7 @@ export const PayoutsPage: React.FC = () => {
           <div className="flex items-start gap-4">
             <div
               className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${
-                summary.stripeConnected
+                isFullyReady
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                   : "border-amber-500/30 bg-amber-500/10 text-amber-400"
               }`}
@@ -259,10 +318,14 @@ export const PayoutsPage: React.FC = () => {
                 <h2 className="text-base font-semibold text-white">
                   Stripe Payout Account
                 </h2>
-                {summary.stripeConnected ? (
+                {isFullyReady ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
                     <CheckCircle2 className="h-3 w-3" />
-                    Connected
+                    Connected &amp; Ready
+                  </span>
+                ) : summary.stripeAccountId ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
+                    Verification Pending
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
@@ -272,16 +335,32 @@ export const PayoutsPage: React.FC = () => {
               </div>
 
               <p className="text-xs leading-relaxed text-neutral-400 max-w-xl">
-                {summary.stripeConnected
+                {isFullyReady
                   ? `Connected to Stripe${
                       summary.stripeAccountId ? ` (${summary.stripeAccountId})` : ""
-                    }. Your 88% net share splits automatically on every ticket checkout.`
-                  : "Complete Stripe Connect onboarding so attendees can buy paid tickets and your 88% share settles straight to your Stripe account."}
+                    }. Your ${summary.organizerSharePercent}% net share splits automatically on every ticket checkout.`
+                  : summary.stripeAccountId
+                  ? `Account ${summary.stripeAccountId} is linked, but Stripe still needs onboarding details or payout verification before live splits can run.`
+                  : `Complete Stripe Connect onboarding so attendees can buy paid tickets and your ${summary.organizerSharePercent}% share settles straight to your Stripe account.`}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {summary.stripeAccountId && (
+              <button
+                type="button"
+                onClick={handleOpenStripeDashboard}
+                disabled={openingDashboard}
+                className="inline-flex items-center gap-2 rounded-full border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-semibold text-white hover:border-neutral-600 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>
+                  {openingDashboard ? "Opening..." : "Stripe Dashboard"}
+                </span>
+              </button>
+            )}
+
             {summary.stripeConnected ? (
               <button
                 type="button"
@@ -300,7 +379,11 @@ export const PayoutsPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 px-5 py-3 text-xs font-semibold text-white shadow-[0_0_24px_rgba(239,68,68,0.35)] hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
               >
                 <span>
-                  {connecting ? "Opening Stripe..." : "Set Up Stripe Payouts"}
+                  {connecting
+                    ? "Opening Stripe..."
+                    : summary.stripeAccountId
+                    ? "Resume Stripe Onboarding"
+                    : "Set Up Stripe Payouts"}
                 </span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </button>
@@ -383,8 +466,8 @@ export const PayoutsPage: React.FC = () => {
                 No payouts recorded yet
               </p>
               <p className="mt-1 text-xs text-neutral-500">
-                Once attendees purchase tickets to your events, your 88% net
-                settlements will appear here.
+                Once attendees purchase tickets to your events, your{" "}
+                {summary.organizerSharePercent}% net settlements will appear here.
               </p>
             </div>
           ) : (

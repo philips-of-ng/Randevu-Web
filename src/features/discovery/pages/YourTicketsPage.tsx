@@ -167,7 +167,7 @@ export const YourTicketsPage: React.FC = () => {
             onClick={() => setActiveTab("upcoming")}
             className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "upcoming"
-                ? "bg-white text-black"
+                ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white"
                 : "text-neutral-400 hover:text-white"
             }`}
           >
@@ -178,7 +178,7 @@ export const YourTicketsPage: React.FC = () => {
             onClick={() => setActiveTab("past")}
             className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "past"
-                ? "bg-white text-black"
+                ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white"
                 : "text-neutral-400 hover:text-white"
             }`}
           >
@@ -217,7 +217,7 @@ export const YourTicketsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate("/events")}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E8202A] to-[#c9151f] px-5 py-2.5 text-xs font-bold text-white hover:brightness-110 transition-all cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>Explore Events</span>

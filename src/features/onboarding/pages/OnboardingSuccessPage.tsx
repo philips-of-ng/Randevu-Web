@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useAuth } from "@/context/AuthContext";
+import { getDefaultRouteForUser } from "@/lib/auth-routing";
 
 export const OnboardingSuccessPage: React.FC = () => {
   const navigate = useNavigate();
@@ -24,13 +25,13 @@ export const OnboardingSuccessPage: React.FC = () => {
   }, []);
 
   const handleDone = () => {
-    const finalRole = user?.role || data.role;
+    const target = user
+      ? getDefaultRouteForUser(user)
+      : data.role === "ORGANIZER"
+        ? "/organizer/dashboard"
+        : "/events";
     resetData();
-    if (finalRole === "ORGANIZER") {
-      navigate("/organizer/dashboard");
-    } else {
-      navigate("/");
-    }
+    navigate(target, { replace: true });
   };
 
   return (

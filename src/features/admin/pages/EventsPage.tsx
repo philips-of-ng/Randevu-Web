@@ -1,0 +1,177 @@
+﻿import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { adminListEvents, createEvent, createEventTier, deleteEvent, getEventById, getEventGuests, getErrorMessage, updateEvent } from "../api/adminApi";
+import type { AdminEvent, AdminGuest } from "../types";
+import { ConfirmModal, EmptyState, ErrorBanner, Panel, StatusPill } from "../components/AdminUi";
+
+export const EventsPage: React.FC = () => {
+  const [sp, setSp] = useSearchParams();
+  const [events, setEvents] = useState<AdminEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState(sp.get("eventId") || "");
+  const [selected, setSelected] = useState<AdminEvent | null>(null);
+  const [guests, setGuests] = useState<AdminGuest[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const load = async () => {
+    setLoading(true); setError(null);
+    try { setEvents(await adminListEvents()); }
+    catch (e) { setError(getErrorMessage(e, "Failed to load events. /api/admin/events may be unavailable; showing fallback.")); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { void load(); }, []);
+  useEffect(() => { const id = sp.get("eventId"); if (id) void openEvent(id); }, []); // eslint-disable-line
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return events;
+    return events.filter((e) => [e.id, e.title, e.status, e.city].some((v) => String(v || "").toLowerCase().includes(s)));
+  }, [events, q]);
+
+  const openEvent = async (id: string) => {
+    setError(null); setBusy(true);
+    try {
+      const [ev, gs] = await Promise.all([getEventById(id), getEventGuests(id).catch(() => [] as AdminGuest[])]);
+      setSelected(ev); setGuests(gs); setSp({ eventId: id }, { replace: true });
+    } catch (e) { setError(getErrorMessage(e, "Failed to fetch event (check ID / ADMIN access).")); }
+    finally { setBusy(false); }
+  };
+
+  const onCreate = async () => {
+    const title = window.prompt("Event title (quick create):"); if (!title) return;
+    setBusy(true); setError(null);
+    try { const ev = await createEvent({ title, description: "Created by admin", eventType: "Experience" }); await load(); if (ev?.id) await openEvent(String(ev.id)); }
+    catch (e) { setError(getErrorMessage(e, "Create event failed (schema may differ).")); }
+    finally { setBusy(false); }
+  };
+  const onEdit = async () => {
+    if (!selected?.id) return;
+    const title = window.prompt("New title:", selected.title || ""); if (title == null) return;
+    const currentStatus = String(selected.status || "DRAFT").toUpperCase();
+    const isCancelled = currentStatus === "CANCELLED";
+    const statusInput = isCancelled
+      ? "CANCELLED" // A cancelled event can't change status (API returns 409).
+      : window.prompt("Status (DRAFT/PUBLISHED/CANCELLED):", currentStatus);
+    if (statusInput == null) return;
+    const status = (statusInput.trim() || currentStatus).toUpperCase();
+    if (status === "CANCELLED" && !isCancelled) {
+      const ok = window.confirm(
+        "Cancel this event?\n\nEvery paid order will be refunded automatically, the event can't be published again, and its tickets will be rejected at check-in. This can't be undone."
+      );
+      if (!ok) return;
+    }
+    setBusy(true); setError(null);
+    try { await updateEvent(selected.id, isCancelled ? { title } : { title, status }); await openEvent(selected.id); await load(); }
+    catch (e) { setError(getErrorMessage(e, "Update failed.")); }
+    finally { setBusy(false); }
+  };
+  const onAddTier = async () => {
+    if (!selected?.id) return;
+    const name = window.prompt("Tier name:", "General Admission"); if (!name) return;
+    const price = Number(window.prompt("Price (USD):", "0") || "0");
+    const qty = Number(window.prompt("Quantity:", "100") || "100");
+    setBusy(true); setError(null);
+    try { await createEventTier(selected.id, { name, title: name, price, quantity: qty, totalCapacity: qty }); await openEvent(selected.id); }
+    catch (e) { setError(getErrorMessage(e, "Add tier failed (schema may differ).")); }
+    finally { setBusy(false); }
+  };
+  const onDelete = async () => {
+    if (!selected?.id) return;
+    setBusy(true); setError(null);
+    try { await deleteEvent(selected.id); setConfirmDelete(false); setSelected(null); setGuests([]); await load(); }
+    catch (e) { setError(getErrorMessage(e, "Delete failed.")); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-500">Admin / Events</p>
+          <h1 className="mt-1 font-serif text-2xl font-normal tracking-tight text-white">Events Management</h1>
+          <p className="mt-1 text-xs text-neutral-400">List/filter events, inspect DRAFT/CANCELLED, edit, manage tiers, view guests, delete safely.</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-full border border-neutral-800 px-4 py-2 text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
+          <button type="button" onClick={() => void onCreate()} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black cursor-pointer"><Plus className="h-3.5 w-3.5" />Create Event</button>
+        </div>
+      </div>
+      <ErrorBanner message={error} />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <Panel title="Events" className="xl:col-span-7" action={<span className="text-[10px] text-neutral-500">{filtered.length} shown</span>}>
+          <div className="mb-3 flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by id, title, status, city..." className="w-full rounded-xl border border-neutral-800 bg-neutral-900 py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-neutral-600" />
+            </div>
+            <button type="button" onClick={() => q.trim() && void openEvent(q.trim())} className="rounded-xl border border-neutral-800 px-3 py-2 text-xs font-semibold text-neutral-200 hover:border-neutral-700 cursor-pointer">Lookup ID</button>
+          </div>
+          {loading ? <div className="text-xs text-neutral-500">Loading events...</div> : filtered.length === 0 ? <EmptyState message="No events found. Try lookup by ID (works for DRAFT/CANCELLED via GET /api/events/:id)." /> : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-neutral-800 text-neutral-400"><tr><th className="py-2 pr-3 font-medium">Event</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Date</th><th className="py-2 font-medium">City</th></tr></thead>
+                <tbody className="divide-y divide-neutral-900">
+                  {filtered.map((e) => (
+                    <tr key={e.id} onClick={() => void openEvent(e.id)} className={`cursor-pointer hover:bg-neutral-900/50 ${selected?.id === e.id ? "bg-neutral-900/60" : ""}`}>
+                      <td className="py-3 pr-3"><p className="font-medium text-white">{e.title || "Untitled"}</p><p className="font-mono text-[10px] text-neutral-500">{e.id}</p></td>
+                      <td className="py-3 pr-3"><StatusPill value={e.status} /></td>
+                      <td className="py-3 pr-3 text-neutral-400">{e.startDate ? new Date(e.startDate).toLocaleDateString() : "—"}</td>
+                      <td className="py-3 text-neutral-400">{e.city || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Event Detail" className="xl:col-span-5" action={selected ? <div className="flex gap-2"><button type="button" onClick={() => void onEdit()} className="rounded-full border border-neutral-800 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 cursor-pointer">Edit</button><button type="button" onClick={() => void onAddTier()} className="rounded-full border border-neutral-800 px-3 py-1.5 text-[11px] font-semibold text-neutral-200 cursor-pointer">Add Tier</button><button type="button" onClick={() => setConfirmDelete(true)} className="rounded-full border border-rose-500/30 px-3 py-1.5 text-[11px] font-semibold text-rose-300 cursor-pointer"><Trash2 className="inline h-3 w-3" /></button></div> : undefined}>
+          {!selected ? <EmptyState message="Select an event or lookup by ID to inspect details, guests, and tiers." /> : (
+            <div className="space-y-4 text-xs">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-sm font-semibold text-white">{selected.title}</p><p className="mt-1 font-mono text-[10px] text-neutral-500 break-all">{selected.id}</p></div>
+                <StatusPill value={selected.status} />
+              </div>
+              <p className="text-neutral-400 whitespace-pre-line">{selected.description || "No description."}</p>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-3"><p className="text-neutral-500">Type</p><p className="mt-1 text-white">{selected.eventType || "—"}</p></div>
+                <div className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-3"><p className="text-neutral-500">Start</p><p className="mt-1 text-white">{selected.startDate ? new Date(selected.startDate).toLocaleString() : "—"}</p></div>
+              </div>
+              <div>
+                <p className="mb-2 font-semibold text-neutral-300">Tiers ({(selected.tiers || []).length})</p>
+                <div className="space-y-2">
+                  {(selected.tiers || []).length === 0 ? <p className="text-neutral-500">No tiers returned on event payload.</p> : (selected.tiers || []).map((t, i) => (
+                    <div key={String(t.id || i)} className="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-900/40 px-3 py-2">
+                      <span className="text-neutral-200">{String(t.name || t.title || "Tier")}</span>
+                      <span className="font-mono tabular-nums text-neutral-400">${Number(t.price || 0).toFixed(2)} · cap {String(t.totalCapacity ?? t.quantity ?? "—")}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 font-semibold text-neutral-300">Guests ({guests.length})</p>
+                <div className="max-h-48 overflow-auto rounded-xl border border-neutral-800">
+                  {guests.length === 0 ? <div className="p-3 text-neutral-500">No guests returned.</div> : guests.slice(0, 50).map((g, i) => (
+                    <div key={String(g.id || i)} className="flex items-center justify-between border-b border-neutral-900 px-3 py-2 last:border-b-0">
+                      <span className="truncate text-neutral-200">{g.name || g.email || "Guest"}</span>
+                      <span className="ml-3 shrink-0 text-[10px] text-neutral-500">{g.checkedIn ? "CHECKED IN" : "PENDING"}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <ConfirmModal open={confirmDelete} title="Delete event" danger confirmLabel="Delete Event" busy={busy}
+        body={<span>This will call <code className="text-rose-300">DELETE /api/events/:id</code> for <span className="font-mono text-neutral-200">{selected?.id}</span>. This action is destructive.</span>}
+        onClose={() => setConfirmDelete(false)} onConfirm={() => void onDelete()} />
+    </div>
+  );
+};
+export default EventsPage;

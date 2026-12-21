@@ -1,29 +1,39 @@
 import React, { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { OnboardingContinueButton } from "../components/ContinueBtn";
 import { useOnboarding } from "@/context/OnboardingContext";
 
+const OTP_LENGTH = 6;
+
 export const OtpVerificationStepPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { data, verifyOtp, sendOtp, isSubmitting } = useOnboarding();
 
+  // Set when a later step bounced back here because the email verification expired.
+  const navState = (location.state as { returnTo?: string; notice?: string } | null) || {};
+
   const [otp, setOtp] = useState<string[]>(() => {
-    if (typeof data.otp === "string" && data.otp.length === 4) {
+    if (typeof data.otp === "string" && data.otp.length === OTP_LENGTH) {
       return data.otp.split("");
     }
-    return ["", "", "", ""];
+    return Array(OTP_LENGTH).fill("");
   });
 
   const [error, setError] = useState<string | null>(null);
-  const [resendNotice, setResendNotice] = useState<string | null>(null);
+  const [resendNotice, setResendNotice] = useState<string | null>(
+    navState.notice || null
+  );
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  const phoneDisplay = data.phone
-    ? typeof data.phone === "string" && data.phone.length > 4
-      ? `${data.phone.slice(0, 4)} *** **${data.phone.slice(-2)}`
-      : String(data.phone)
-    : "+234 *** **87";
+  const emailDisplay = (() => {
+    const email = typeof data.email === "string" ? data.email : "";
+    const [name, domain] = email.split("@");
+    if (!name || !domain) return email || "your email";
+    const visible = name.length <= 2 ? name.slice(0, 1) : name.slice(0, 2);
+    return `${visible}***@${domain}`;
+  })();
 
   const handleChange = (index: number, value: string) => {
     const cleanVal = value.replace(/\D/g, "");
@@ -36,12 +46,12 @@ export const OtpVerificationStepPage: React.FC = () => {
 
     const nextOtp = [...otp];
     if (cleanVal.length > 1) {
-      const chars = cleanVal.slice(0, 4).split("");
+      const chars = cleanVal.slice(0, OTP_LENGTH).split("");
       chars.forEach((c, i) => {
-        if (i < 4) nextOtp[i] = c;
+        if (i < OTP_LENGTH) nextOtp[i] = c;
       });
       setOtp(nextOtp);
-      const focusIdx = Math.min(chars.length, 3);
+      const focusIdx = Math.min(chars.length, OTP_LENGTH - 1);
       inputRefs.current[focusIdx]?.focus();
       return;
     }
@@ -50,7 +60,7 @@ export const OtpVerificationStepPage: React.FC = () => {
     setOtp(nextOtp);
     if (error) setError(null);
 
-    if (index < 3) {
+    if (index < OTP_LENGTH - 1) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -65,8 +75,8 @@ export const OtpVerificationStepPage: React.FC = () => {
     if (e) e.preventDefault();
 
     const code = otp.join("");
-    if (code.length < 4) {
-      setError("Please enter the complete 4-digit code");
+    if (code.length < OTP_LENGTH) {
+      setError(`Please enter the complete ${OTP_LENGTH}-digit code`);
       return;
     }
 
@@ -75,21 +85,22 @@ export const OtpVerificationStepPage: React.FC = () => {
 
     try {
       await verifyOtp(code);
-      navigate("/onboarding/step-6");
+      navigate(navState.returnTo || "/onboarding/step-6", { replace: Boolean(navState.returnTo) });
     } catch (err: any) {
-      setError(err?.message || "Invalid or expired 4-digit code");
+      setError(err?.message || `Invalid or expired ${OTP_LENGTH}-digit code`);
     }
   };
 
-  const handleResendViaEmail = async () => {
-    if (!data.email || !data.phone) return;
+  const handleResend = async () => {
+    if (!data.email) return;
     setError(null);
     setResendNotice(null);
     try {
-      await sendOtp(String(data.email), String(data.phone), "email");
-      setResendNotice(`Code sent to ${data.email}`);
+      await sendOtp(String(data.email), undefined, "email");
+      setOtp(Array(OTP_LENGTH).fill(""));
+      setResendNotice(`New code sent to ${data.email}`);
     } catch (err: any) {
-      setError(err?.message || "Failed to resend code via email");
+      setError(err?.message || "Failed to resend the code");
     }
   };
 
@@ -111,7 +122,7 @@ export const OtpVerificationStepPage: React.FC = () => {
           transition={{ duration: 0.35, delay: 0.05 }}
           className="font-serif text-3xl font-normal leading-[1.15] tracking-tight text-white sm:text-4xl"
         >
-          We just sent you a 4-digit code via SMS
+          We just emailed you a {OTP_LENGTH}-digit code
         </motion.h1>
         <motion.p
           initial={{ opacity: 0, y: 10 }}
@@ -119,7 +130,7 @@ export const OtpVerificationStepPage: React.FC = () => {
           transition={{ duration: 0.35, delay: 0.1 }}
           className="mt-3 text-sm text-neutral-400"
         >
-          Enter the code sent to {phoneDisplay}
+          Enter the code sent to {emailDisplay}. It expires in a few minutes.
         </motion.p>
 
         {/* Dev OTP Helper Pill (Only appears if backend sends devOtp in non-prod) */}
@@ -127,7 +138,9 @@ export const OtpVerificationStepPage: React.FC = () => {
           <div className="mt-3">
             <button
               type="button"
-              onClick={() => setOtp(String(data.devOtp).slice(0, 4).split(""))}
+              onClick={() =>
+                setOtp(String(data.devOtp).slice(0, OTP_LENGTH).split(""))
+              }
               className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-sans text-xs tabular-nums text-amber-400 hover:bg-amber-500/20 transition-colors"
             >
               Dev OTP: {String(data.devOtp)} (click to fill)
@@ -136,8 +149,8 @@ export const OtpVerificationStepPage: React.FC = () => {
         )}
 
         <form onSubmit={handleContinue} className="mt-10 flex flex-col items-center">
-          {/* 4 Circular PIN Slots */}
-          <div className="flex items-center justify-center gap-3 sm:gap-4">
+          {/* 6 Circular PIN Slots */}
+          <div className="flex items-center justify-center gap-2 sm:gap-3">
             {otp.map((digit, idx) => {
               const isFilled = Boolean(digit);
               return (
@@ -149,24 +162,26 @@ export const OtpVerificationStepPage: React.FC = () => {
                     type: "spring",
                     stiffness: 300,
                     damping: 20,
-                    delay: 0.12 + idx * 0.05,
+                    delay: 0.12 + idx * 0.04,
                   }}
-                  className={`relative flex h-14 w-14 items-center justify-center rounded-full border transition-all duration-200 sm:h-16 sm:w-16 ${
+                  className={`relative flex h-12 w-12 items-center justify-center rounded-full border transition-all duration-200 sm:h-14 sm:w-14 ${
                     isFilled
                       ? "border-neutral-500 bg-neutral-900 shadow-[0_0_16px_rgba(255,255,255,0.08)]"
                       : "border-neutral-800 bg-neutral-900/60"
                   } focus-within:border-neutral-400 focus-within:ring-1 focus-within:ring-neutral-400`}
                 >
                   <input
-                    ref={(el) => (inputRefs.current[idx] = el)}
+                    ref={(el) => {
+                      inputRefs.current[idx] = el;
+                    }}
                     type="text"
                     inputMode="numeric"
-                    maxLength={1}
+                    maxLength={OTP_LENGTH}
                     value={digit}
                     autoFocus={idx === 0}
                     onChange={(e) => handleChange(idx, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(idx, e)}
-                    className="h-full w-full bg-transparent text-center font-sans text-xl font-semibold tabular-nums text-white outline-none caret-neutral-400"
+                    className="h-full w-full bg-transparent text-center font-sans text-lg font-semibold tabular-nums text-white outline-none caret-neutral-400 sm:text-xl"
                   />
                 </motion.div>
               );
@@ -207,11 +222,18 @@ export const OtpVerificationStepPage: React.FC = () => {
             transition={{ duration: 0.35, delay: 0.3 }}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            onClick={handleResendViaEmail}
+            onClick={handleResend}
             className="mt-8 text-sm font-semibold text-neutral-300 underline underline-offset-4 transition-colors hover:text-white disabled:opacity-50"
           >
-            Receive code via email instead
+            Resend code
           </motion.button>
+          <button
+            type="button"
+            onClick={() => navigate("/onboarding/step-4")}
+            className="mt-3 text-xs text-neutral-500 underline-offset-4 transition-colors hover:text-neutral-300 hover:underline"
+          >
+            Wrong email? Change it
+          </button>
         </form>
       </section>
 

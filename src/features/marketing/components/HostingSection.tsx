@@ -39,6 +39,7 @@ export const HostingSection: React.FC<HostingSectionProps> = ({
 }) => {
   return (
     <section className="relative flex min-h-[580px] w-full flex-col justify-between overflow-hidden bg-black px-6 py-12 text-white sm:min-h-[680px] sm:px-12 sm:py-16 md:px-20 md:py-20 lg:min-h-[760px]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
       {/* Background Image Layer with subtle zoom-out reveal */}
       <div className="absolute inset-0 z-0 overflow-hidden">
         <motion.img

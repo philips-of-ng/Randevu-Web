@@ -192,13 +192,12 @@ export const AttendeeEventDetailPage: React.FC = () => {
         "Failed to create reservation:",
         err?.response?.data || err,
       );
-      const firstValidationError = err?.response?.data?.errors?.[0];
-      const backendMessage = firstValidationError
-        ? `${firstValidationError.path}: ${firstValidationError.message}`
-        : err?.response?.data?.message ||
-          err?.response?.data?.error ||
-          "Tickets might be sold out or currently locked. Try again.";
-      showErrorToast(backendMessage);
+      // The API client puts the server's message (e.g. the free-ticket limit
+      // per tier, sold out) on err.message.
+      showErrorToast(
+        err?.message ||
+          "Tickets might be sold out or currently locked. Try again.",
+      );
     } finally {
       setIsReserving(false);
     }

@@ -17,7 +17,7 @@ export const OnboardingContinueButton: React.FC<OnboardingContinueButtonProps> =
     <button
       {...props}
       disabled={disabled || loading}
-      className={`group flex w-full items-center justify-center gap-2 rounded-full border border-neutral-800 bg-neutral-950/80 px-6 py-4 text-base font-semibold text-white transition-all hover:border-neutral-600 hover:bg-neutral-900 active:scale-[0.99] disabled:cursor-not-allowed disabled:border-neutral-850 disabled:bg-neutral-900/40 disabled:text-neutral-600 ${className}`}
+      className={`group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-[#E8202A] via-[#f04a2a] to-[#f59a3a] px-6 py-4 text-base font-semibold text-white shadow-[0_12px_30px_rgba(232,32,42,0.25)] transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none ${className}`}
     >
       <span>{loading ? "Please wait..." : label}</span>
       {!loading && (
@@ -29,11 +29,7 @@ export const OnboardingContinueButton: React.FC<OnboardingContinueButtonProps> =
           stroke="currentColor"
           className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
         >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="m8.25 4.5 7.5 7.5-7.5 7.5"
-          />
+          <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
         </svg>
       )}
     </button>

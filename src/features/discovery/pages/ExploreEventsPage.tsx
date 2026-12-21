@@ -285,7 +285,7 @@ export const ExploreEventsPage: React.FC = () => {
               if (searchQuery.trim()) setIsSearching(true);
             }}
             placeholder="Search events, organizers, creators..."
-            className="w-full rounded-2xl border border-neutral-800 bg-[#141416]/90 py-3.5 pl-11 pr-10 text-xs sm:text-sm font-medium text-white placeholder-neutral-500 outline-none focus:border-neutral-600 shadow-sm"
+            className="w-full rounded-2xl border border-neutral-800 bg-[#141416]/90 py-3.5 pl-11 pr-10 text-xs sm:text-sm font-medium text-white placeholder-neutral-500 outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30 shadow-sm"
           />
           {searchQuery && (
             <button
@@ -315,7 +315,7 @@ export const ExploreEventsPage: React.FC = () => {
                     onClick={() => setActiveTab("All")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
                       activeTab === "All"
-                        ? "bg-white text-black"
+                        ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white shadow-[0_8px_20px_rgba(232,32,42,0.25)]"
                         : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
@@ -326,7 +326,7 @@ export const ExploreEventsPage: React.FC = () => {
                     onClick={() => setActiveTab("Events")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
                       activeTab === "Events"
-                        ? "bg-white text-black"
+                        ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white shadow-[0_8px_20px_rgba(232,32,42,0.25)]"
                         : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
@@ -337,7 +337,7 @@ export const ExploreEventsPage: React.FC = () => {
                     onClick={() => setActiveTab("Organizers")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
                       activeTab === "Organizers"
-                        ? "bg-white text-black"
+                        ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white shadow-[0_8px_20px_rgba(232,32,42,0.25)]"
                         : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
@@ -348,7 +348,7 @@ export const ExploreEventsPage: React.FC = () => {
                     onClick={() => setActiveTab("Creators")}
                     className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
                       activeTab === "Creators"
-                        ? "bg-white text-black"
+                        ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white shadow-[0_8px_20px_rgba(232,32,42,0.25)]"
                         : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
                     }`}
                   >
@@ -439,8 +439,8 @@ export const ExploreEventsPage: React.FC = () => {
               onClick={() => setSelectedCategory(cat)}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition-all ${
                 isActive
-                  ? "bg-white text-black shadow-sm"
-                  : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white"
+                  ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white shadow-[0_8px_20px_rgba(232,32,42,0.2)]"
+                  : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:border-red-500/30 hover:text-white"
               }`}
             >
               {cat}
@@ -493,7 +493,7 @@ export const ExploreEventsPage: React.FC = () => {
                     : "Ibadan");
 
                 const cardProps = {
-                  id: evtId,
+                  id: String(evtId || ""),
                   title: evt.title,
                   date: startDateVal
                     ? new Date(startDateVal).toLocaleDateString("en-US", {

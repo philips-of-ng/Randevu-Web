@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -21,6 +21,9 @@ import {
   CreditCard,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
+import { buildGateLink } from "@/lib/gate-session";
+import DoorStaffPanel from "@/features/organizer/door-staff/DoorStaffPanel";
+import type { RevealedPin } from "@/features/organizer/door-staff/doorStaffApi";
 
 interface TicketTier {
   id: string;
@@ -48,6 +51,23 @@ export const EventDetailsPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedGateLink, setCopiedGateLink] = useState(false);
+  // PINs set in the create-event wizard, passed along once so they can be shared.
+  const routerLocation = useLocation();
+  const [wizardHandoff] = useState(
+    () =>
+      (routerLocation.state as {
+        doorStaffPins?: RevealedPin[];
+        doorStaffError?: string;
+      } | null) || {}
+  );
+  useEffect(() => {
+    // Don't keep PINs in browser history once they're on screen.
+    if (routerLocation.state) {
+      navigate(routerLocation.pathname + routerLocation.search, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [guestSearch, setGuestSearch] = useState("");
   const [guestTab, setGuestTab] = useState<"all" | "checked-in" | "pending">(
     "all"
@@ -287,6 +307,14 @@ export const EventDetailsPage: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
+  // Door staff sign in at /gate?event=<id> with their 6-digit access PIN.
+  const handleCopyGateLink = () => {
+    if (!eventId) return;
+    navigator.clipboard.writeText(buildGateLink(eventId));
+    setCopiedGateLink(true);
+    setTimeout(() => setCopiedGateLink(false), 2000);
+  };
+
   const guestList = Array.isArray(guests) ? guests : [];
   const filteredGuests = guestList.filter((g) => {
     const matchesSearch =
@@ -456,11 +484,25 @@ export const EventDetailsPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => navigate("/organizer/scanner")}
+            onClick={() => navigate(`/organizer/scanner?eventId=${encodeURIComponent(eventId || "")}`)}
             className="flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
           >
             <QrCode className="h-3.5 w-3.5 text-amber-400" />
             <span>Open Scanner</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyGateLink}
+            title="Door staff open this link and enter their 6-digit access PIN"
+            className="flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
+          >
+            {copiedGateLink ? (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 text-neutral-400" />
+            )}
+            <span>{copiedGateLink ? "Gate Link Copied!" : "Copy Door Staff Link"}</span>
           </button>
 
           <button
@@ -708,6 +750,16 @@ export const EventDetailsPage: React.FC = () => {
           })}
         </div>
       </div>
+
+      {eventId && (
+        <DoorStaffPanel
+          eventId={eventId}
+          eventTitle={eventData?.title}
+          initialReveals={wizardHandoff.doorStaffPins}
+          initialError={wizardHandoff.doorStaffError}
+          disabled={String(eventData?.status || "").toUpperCase() === "CANCELLED"}
+        />
+      )}
 
       {/* Guestlist & Attendee Roster Section */}
       <div className="rounded-3xl border border-neutral-800/80 bg-neutral-900/40 p-6 backdrop-blur-md space-y-5">

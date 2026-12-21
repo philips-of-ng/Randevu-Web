@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import images from "@/assets/images";
+import { getDefaultRouteForUser } from "@/lib/auth-routing";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -34,12 +35,7 @@ export const LoginPage: React.FC = () => {
 
     try {
       const loggedInUser = await login({ email, password });
-
-      if (loggedInUser?.role === "ORGANIZER") {
-        navigate("/organizer/dashboard", { replace: true });
-      } else {
-        navigate("/events", { replace: true });
-      }
+      navigate(getDefaultRouteForUser(loggedInUser), { replace: true });
     } catch (err: any) {
       setError(err?.message || "Invalid email or password. Please try again.");
     } finally {
@@ -51,42 +47,35 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="flex min-h-[100dvh] w-full bg-black text-white antialiased">
-      {/* Left Column: Fixed desktop visual banner (matches onboarding layout) */}
       <aside className="relative hidden w-1/2 overflow-hidden border-r border-neutral-900 lg:block lg:min-h-[100dvh]">
         <img
           src={images.peoplePartying}
           alt="People partying at Randevu event"
           className="h-full w-full object-cover object-center brightness-[0.7]"
         />
-        {/* Ambient Dark Overlays */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-black/60" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/50" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black" />
-        {/* Brand Caption */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(232,32,42,0.18),transparent_35%)]" />
         <div className="absolute bottom-12 left-12 right-12 z-10 flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-widest text-amber-500">
-            Randevu Experiences
-          </span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-amber-400">Randevu Experiences</span>
           <h2 className="font-serif text-2xl font-normal leading-[1.15] tracking-tight text-white xl:text-3xl">
             Welcome back. Jump right back into the vibe.
           </h2>
         </div>
       </aside>
 
-      {/* Right Column: Dynamic login container */}
-      <main className="flex min-h-[100dvh] flex-1 flex-col justify-between px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-12 lg:justify-center lg:py-12 lg:px-16 xl:px-24">
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-between lg:flex-initial lg:gap-10">
-          {/* Top Bar Navigation */}
+      <main className="relative flex min-h-[100dvh] flex-1 flex-col justify-between overflow-hidden px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-12 lg:justify-center lg:py-12 lg:px-16 xl:px-24">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(232,32,42,0.12),transparent_30%)]" />
+        <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-between lg:flex-initial lg:gap-10">
           <header className="flex w-full items-center justify-between py-4">
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="rounded-full border border-neutral-800 bg-neutral-900/60 px-4 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:border-neutral-600 hover:text-white active:scale-95"
+              className="rounded-full border border-neutral-800 bg-neutral-900/60 px-4 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:border-red-500/40 hover:text-white active:scale-95"
             >
               Back to Home
             </button>
-            <span className="font-serif text-xl font-medium tracking-tight text-white">
-              Randevu
-            </span>
+            <span className="font-serif text-xl font-medium tracking-tight text-white">Randevu</span>
           </header>
 
           {/* Form Content */}
@@ -130,11 +119,10 @@ export const LoginPage: React.FC = () => {
                     }}
                     placeholder="Email address"
                     autoComplete="email"
-                    className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3.5 pl-12 pr-5 text-sm font-medium text-white placeholder-neutral-500 outline-none transition-all focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500"
+                    className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3.5 pl-12 pr-5 text-sm font-medium text-white placeholder-neutral-500 outline-none transition-all focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
                   />
                 </motion.div>
 
-                {/* Password Input with Toggle */}
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -154,7 +142,7 @@ export const LoginPage: React.FC = () => {
                     }}
                     placeholder="Password"
                     autoComplete="current-password"
-                    className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3.5 pl-12 pr-12 text-sm font-medium text-white placeholder-neutral-500 outline-none transition-all focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500"
+                    className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3.5 pl-12 pr-12 text-sm font-medium text-white placeholder-neutral-500 outline-none transition-all focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
                   />
                   <button
                     type="button"
@@ -196,12 +184,10 @@ export const LoginPage: React.FC = () => {
                 type="button"
                 onClick={handleLogin}
                 disabled={!isComplete || loading}
-                className="group flex w-full items-center justify-center gap-2 rounded-full border border-neutral-800 bg-neutral-950/80 px-6 py-4 text-base font-semibold text-white transition-all hover:border-neutral-600 hover:bg-neutral-900 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                className="group flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E8202A] via-[#f04a2a] to-[#f59a3a] px-6 py-4 text-base font-semibold text-white shadow-[0_12px_30px_rgba(232,32,42,0.25)] transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span>{loading ? "Logging in..." : "Log In"}</span>
-                {!loading && (
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                )}
+                {!loading && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />}
               </button>
 
               <div className="text-center pt-2">

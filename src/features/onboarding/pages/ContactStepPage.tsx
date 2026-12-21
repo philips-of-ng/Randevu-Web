@@ -96,6 +96,24 @@ const ALL_COUNTRIES: CountryData[] = [
   { name: "Zimbabwe", code: "ZW", dial: "+263" },
 ];
 
+/**
+ * Builds an E.164 number (+<country code><number>). The API rejects numbers
+ * without a country code. A number typed with a leading "+" is kept as typed.
+ */
+const toE164 = (dial: string, local: string): string => {
+  const trimmed = local.trim();
+  if (trimmed.startsWith("+")) return `+${trimmed.replace(/\D/g, "")}`;
+  const cleanDial = dial.replace(/\D/g, "");
+  let digits = trimmed.replace(/\D/g, "").replace(/^0+/, "");
+  // User re-typed the country code without "+" (e.g. 2348012345678 with +234 selected)
+  if (digits.startsWith(cleanDial) && digits.length - cleanDial.length >= 7) {
+    digits = digits.slice(cleanDial.length);
+  }
+  return `+${cleanDial}${digits}`;
+};
+
+const E164_REGEX = /^\+[1-9]\d{6,14}$/;
+
 export const ContactStepPage: React.FC = () => {
   const navigate = useNavigate();
   const { data, updateData, sendOtp, isSubmitting } = useOnboarding();
@@ -148,11 +166,13 @@ export const ContactStepPage: React.FC = () => {
       return;
     }
 
-    setError(null);
+    const fullPhone = toE164(selectedCountry.dial, trimmedPhone);
+    if (!E164_REGEX.test(fullPhone)) {
+      setError("Please enter a valid phone number for the selected country");
+      return;
+    }
 
-    const cleanDial = selectedCountry.dial.replace(/[^\d+]/g, "");
-    const cleanLocal = trimmedPhone.replace(/\D/g, "").replace(/^0+/, "");
-    const fullPhone = `${cleanDial}${cleanLocal}`;
+    setError(null);
 
     updateData({
       email: trimmedEmail,
@@ -163,7 +183,8 @@ export const ContactStepPage: React.FC = () => {
     });
 
     try {
-      await sendOtp(trimmedEmail, fullPhone, "sms");
+      // Signup requires a verified email, so the code goes to the inbox.
+      await sendOtp(trimmedEmail, undefined, "email");
       navigate("/onboarding/step-5");
     } catch (err: any) {
       setError(err?.message || "Could not send verification code. Please try again.");
@@ -196,7 +217,7 @@ export const ContactStepPage: React.FC = () => {
           transition={{ duration: 0.35, delay: 0.1 }}
           className="mt-3 text-sm text-neutral-400"
         >
-          We will use this for important updates and easy login next time.
+          We'll email you a code to confirm it's you.
         </motion.p>
 
         <form onSubmit={handleContinue} className="mt-8 space-y-4">

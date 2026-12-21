@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from "lucide-react";
-import { apiClient } from "../../../lib/api-client";
+import { apiClient, ApiError } from "../../../lib/api-client";
 
 interface ReservationData {
   id: string;
@@ -28,7 +28,9 @@ interface ReservationData {
   totalAmount?: number;
 }
 
-const RESERVATION_DURATION_SECONDS = 5 * 60; // 5 minutes
+// Fallback only. The real hold comes from the reservation's expiresAt, and
+// POST /orders/checkout extends it to ~36 minutes (returned as data.expiresAt).
+const RESERVATION_DURATION_SECONDS = 5 * 60;
 
 export const CheckoutPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -57,6 +59,8 @@ export const CheckoutPage: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [orderComplete, setOrderComplete] = useState<boolean>(false);
+  // Paid, but the order couldn't be fulfilled (sold out / event cancelled): the API refunded it.
+  const [paymentRefunded, setPaymentRefunded] = useState<boolean>(false);
 
   const normalizeReservation = (
     rawRes: any,
@@ -175,8 +179,13 @@ export const CheckoutPage: React.FC = () => {
           "Stripe verification failed:",
           err?.response?.data || err,
         );
+        // 409 = tickets sold out or the event was cancelled while paying.
+        // The buyer was refunded automatically; the API message explains it.
+        if (err instanceof ApiError && err.status === 409) {
+          setPaymentRefunded(true);
+        }
         setCheckoutError(
-          err?.response?.data?.message ||
+          err?.message ||
             "Payment verification failed. Please contact support if charged.",
         );
       } finally {
@@ -262,9 +271,7 @@ export const CheckoutPage: React.FC = () => {
           "Failed to fetch reservation:",
           err?.response?.data || err,
         );
-        setLoadError(
-          err?.response?.data?.message || "Reservation not found or expired.",
-        );
+        setLoadError(err?.message || "Reservation not found or expired.");
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -321,18 +328,23 @@ export const CheckoutPage: React.FC = () => {
       setCheckoutError(null);
 
       const callbackUrl = `${window.location.origin}/checkout?reservationId=${reservation.id}`;
-      const res = await apiClient.post(
-        `/reservations/${reservation.id}/checkout`,
-        {
-          reservationId: reservation.id,
-          callbackUrl,
-        },
-      );
+      const res = await apiClient.post("/orders/checkout", {
+        reservationId: reservation.id,
+        callbackUrl,
+      });
 
       const payload = res.data?.data || res.data;
 
-      if (payload?.authorizationUrl) {
-        window.location.href = payload.authorizationUrl;
+      // Checkout extends the hold for the life of the Stripe session (~36 min).
+      if (payload?.expiresAt) {
+        const extended = { ...reservation, expiresAt: payload.expiresAt };
+        setReservation(extended);
+        setSecondsLeft(computeRemainingSeconds(extended));
+      }
+
+      const redirectUrl = payload?.checkoutUrl || payload?.authorizationUrl;
+      if (payload?.requiresPayment !== false && redirectUrl) {
+        window.location.href = redirectUrl;
         return;
       }
 
@@ -349,7 +361,6 @@ export const CheckoutPage: React.FC = () => {
       const gatewayMsg =
         data?.errors?.meta?.nextStep ||
         data?.errors?.message ||
-        data?.message ||
         err?.message ||
         "Could not initialize checkout.";
       setCheckoutError(gatewayMsg);
@@ -384,6 +395,11 @@ export const CheckoutPage: React.FC = () => {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center space-y-4 px-4 text-center">
         <AlertCircle className="h-7 w-7 text-rose-500" />
+        {paymentRefunded && (
+          <h2 className="text-lg font-black uppercase tracking-tight text-white">
+            Payment Refunded
+          </h2>
+        )}
         <p className="text-sm font-bold text-rose-400 max-w-md">
           {checkoutError}
         </p>
