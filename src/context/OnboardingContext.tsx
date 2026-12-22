@@ -94,9 +94,11 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         ...(channel === "sms" ? { phone } : {}),
         channel,
       });
-      const devOtp = response.data?.devOtp || response.data?.data?.devOtp;
+      // Only honoured in local development builds, even if an API ever returns it.
+      const devOtp = import.meta.env.DEV
+        ? response.data?.devOtp || response.data?.data?.devOtp
+        : undefined;
       if (devOtp) {
-        console.info(`[DEV OTP] Code is: ${devOtp}`);
         updateData({ devOtp: String(devOtp) });
       }
       return devOtp;

@@ -19,7 +19,18 @@ export const EventCard: React.FC<EventCardProps> = ({ event, onClick }) => {
   const isLive = event.status === 'LIVE';
 
   return (
-    <div onClick={onClick} className="group flex cursor-pointer flex-col transition-transform duration-300 hover:-translate-y-1.5">
+    <div
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (onClick && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      role={onClick ? "link" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? `${event.title}, ${event.date}, ${event.location}` : undefined}
+      className="group flex cursor-pointer flex-col rounded-[1.75rem] outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 focus-visible:ring-offset-4 focus-visible:ring-offset-black transition-transform duration-300 hover:-translate-y-1.5">
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[1.75rem] border border-neutral-800/80 bg-neutral-900 shadow-[0_18px_50px_rgba(0,0,0,0.35)]">
         <img
           src={event.image}

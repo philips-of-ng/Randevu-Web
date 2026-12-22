@@ -12,7 +12,13 @@ export const OrganizerHeader: React.FC<Props> = ({ onOpenMobileSidebar }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const displayName = user?.fullName || "Joseph Abiodun";
+  const displayName = user?.fullName?.trim() || user?.username || "Organizer";
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 
   return (
     <header className="sticky top-0 z-30 flex h-20 w-full items-center justify-between border-b border-neutral-900/80 bg-neutral-950/70 px-4 sm:px-8 backdrop-blur-xl">
@@ -74,11 +80,20 @@ export const OrganizerHeader: React.FC<Props> = ({ onOpenMobileSidebar }) => {
             onClick={() => setMenuOpen((prev) => !prev)}
             className="flex items-center gap-2.5 rounded-2xl border border-neutral-800/80 bg-neutral-900/50 p-1.5 sm:pr-3 hover:border-neutral-700 transition-colors"
           >
-            <img
-              src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80"
-              alt="Organizer avatar"
-              className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-cover"
-            />
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl object-cover"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-amber-600 text-xs font-bold text-white"
+              >
+                {initials || "O"}
+              </span>
+            )}
             <div className="hidden sm:flex flex-col text-left">
               <span className="text-xs font-semibold leading-tight text-white truncate max-w-[110px]">
                 {displayName}

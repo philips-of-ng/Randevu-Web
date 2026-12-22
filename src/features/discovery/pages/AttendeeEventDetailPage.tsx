@@ -515,7 +515,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
                           : "TBA"}
                       </span>
                       <span className="truncate max-w-[110px]">
-                        {sim.location?.city || "Ibadan"}
+                        {sim.location?.city || "Location TBA"}
                       </span>
                     </div>
                     <h3 className="font-serif text-sm text-white truncate group-hover:text-amber-400 transition-colors">

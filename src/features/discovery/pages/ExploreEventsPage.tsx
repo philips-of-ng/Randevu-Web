@@ -4,10 +4,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, Sparkles, X } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
 import EventFilters from "../components/EventFilters";
+import { eventMatchesLocation, eventOccursOn, fetchPublicEvents, isEventOver, toLocalDayKey } from "../utils/publicEvents";
 import EventCard from "../components/EventCard";
 import ExploreHeroCarousel from "../components/ExploreHeroCarousel";
 import EventHorizontalRow from "../components/EventsHorizontalRow";
-import { normalizeBackendEvent } from "../utils/normalizeEvent";
 
 interface PublicEvent {
   id: string;
@@ -48,14 +48,6 @@ const cardVariants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.3 } },
 };
 
-const toLocalDayKey = (dateInput: string | Date): string | null => {
-  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  if (Number.isNaN(d.getTime())) return null;
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
 
 export const ExploreEventsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -91,12 +83,10 @@ export const ExploreEventsPage: React.FC = () => {
       try {
         setIsLoading(true);
         setError(null);
-        const response = await apiClient.get("/events");
-        const rawData =
-          response.data.events || response.data.data || response.data || [];
-        setEvents(
-          Array.isArray(rawData) ? rawData.map(normalizeBackendEvent) : [],
-        );
+        // Ended events can't be bought, so the feed only shows live and upcoming ones.
+        const now = new Date();
+        const all = await fetchPublicEvents({ maxPages: 6 });
+        setEvents(all.filter((evt) => !isEventOver(evt, now)));
       } catch (err) {
         console.error("Failed to fetch database events:", err);
         setError("Could not load events from database.");
@@ -164,7 +154,6 @@ export const ExploreEventsPage: React.FC = () => {
   }, [events]);
 
   const filteredEvents = useMemo(() => {
-    const locQuery = locationFilter.trim().toLowerCase();
     const searchLower = searchQuery.trim().toLowerCase();
 
     return events.filter((evt) => {
@@ -176,71 +165,21 @@ export const ExploreEventsPage: React.FC = () => {
         evt.title?.toLowerCase().includes(searchLower) ||
         evt.description?.toLowerCase().includes(searchLower);
 
-      const isVirtual = Boolean(evt.isVirtual ?? evt.location?.isVirtual);
-      const locationHaystack = [
-        evt.city,
-        evt.location?.city,
-        evt.venue,
-        evt.address,
-        evt.location?.streetAddress,
-        isVirtual ? "virtual online" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
+      const matchesLocation = eventMatchesLocation(evt, locationFilter);
 
-      const matchesLocation =
-        !locQuery ||
-        locQuery === "all locations" ||
-        locQuery === "all" ||
-        locationHaystack.includes(locQuery);
-
-      const rawStart = evt.startDate || evt.schedule?.startDate;
       let matchesDate = true;
-
-      if (
-        dateFilter &&
-        dateFilter !== "Select Date" &&
-        dateFilter !== "All Dates"
-      ) {
-        if (!rawStart) {
-          matchesDate = false;
-        } else {
-          const parsedEventDate = new Date(rawStart);
-          const localEventKey = toLocalDayKey(parsedEventDate);
-          const utcEventKey = Number.isNaN(parsedEventDate.getTime())
-            ? null
-            : parsedEventDate.toISOString().slice(0, 10);
-
-          const lowerFilter = dateFilter.trim().toLowerCase();
-          const now = new Date();
-          const tomorrow = new Date(now);
-          tomorrow.setDate(now.getDate() + 1);
-
-          const targetDayKey =
-            lowerFilter === "today"
-              ? toLocalDayKey(now)
-              : lowerFilter === "tomorrow"
-                ? toLocalDayKey(tomorrow)
-                : /^\d{4}-\d{2}-\d{2}/.test(dateFilter.trim())
-                  ? dateFilter.trim().slice(0, 10)
-                  : toLocalDayKey(dateFilter);
-
-          if (targetDayKey) {
-            matchesDate =
-              localEventKey === targetDayKey || utcEventKey === targetDayKey;
-          } else if (!Number.isNaN(parsedEventDate.getTime())) {
-            matchesDate =
-              parsedEventDate.toLocaleDateString() === dateFilter ||
-              parsedEventDate.toLocaleDateString("en-US", {
-                weekday: "short",
-                month: "short",
-                day: "numeric",
-              }) === dateFilter;
-          } else {
-            matchesDate = false;
-          }
-        }
+      const dateKey = dateFilter?.trim();
+      if (dateKey && dateKey !== "Select Date" && dateKey !== "All Dates") {
+        const lower = dateKey.toLowerCase();
+        const target = new Date();
+        if (lower === "tomorrow") target.setDate(target.getDate() + 1);
+        const dayKey =
+          lower === "today" || lower === "tomorrow"
+            ? toLocalDayKey(target)
+            : /^\d{4}-\d{2}-\d{2}/.test(dateKey)
+              ? dateKey.slice(0, 10)
+              : null;
+        matchesDate = dayKey ? eventOccursOn(evt, dayKey) : false;
       }
 
       return matchesCategory && matchesSearch && matchesLocation && matchesDate;
@@ -396,7 +335,7 @@ export const ExploreEventsPage: React.FC = () => {
                                       <p className="text-[11px] text-neutral-400 truncate">
                                         {evt.city ||
                                           evt.location?.city ||
-                                          "Ibadan"}
+                                          "Location TBA"}
                                       </p>
                                     </div>
                                   </div>
@@ -490,7 +429,7 @@ export const ExploreEventsPage: React.FC = () => {
                   evt.location?.city ||
                   (evt.isVirtual || evt.location?.isVirtual
                     ? "Virtual"
-                    : "Ibadan");
+                    : "Location TBA");
 
                 const cardProps = {
                   id: String(evtId || ""),

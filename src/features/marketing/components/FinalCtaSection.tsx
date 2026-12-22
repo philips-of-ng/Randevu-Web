@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, type Variants } from 'framer-motion';
 import GlowRedButton from '@/components/ui/GlowRedButton';
+import { useNavigate } from 'react-router-dom';
 
 interface FinalCtaSectionProps {
   onCreateEvent?: () => void;
@@ -30,6 +31,7 @@ const itemVariants: Variants = {
 };
 
 export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({ onCreateEvent }) => {
+  const navigate = useNavigate();
   return (
     <section className="relative w-full overflow-hidden bg-black px-4 py-24 text-white sm:py-36">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
@@ -64,7 +66,7 @@ export const FinalCtaSection: React.FC<FinalCtaSectionProps> = ({ onCreateEvent 
           <GlowRedButton
             label="Create Event"
             className="!px-6 !py-3 font-sans !text-sm font-medium"
-            onClick={onCreateEvent ?? (() => console.log('Create Event clicked'))}
+            onClick={onCreateEvent ?? (() => navigate('/onboarding'))}
           />
         </motion.div>
       </motion.div>

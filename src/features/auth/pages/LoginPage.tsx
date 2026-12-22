@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import images from "@/assets/images";
-import { getDefaultRouteForUser } from "@/lib/auth-routing";
+import { getPostLoginRoute } from "@/lib/auth-routing";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -35,7 +36,7 @@ export const LoginPage: React.FC = () => {
 
     try {
       const loggedInUser = await login({ email, password });
-      navigate(getDefaultRouteForUser(loggedInUser), { replace: true });
+      navigate(getPostLoginRoute(loggedInUser, location.state), { replace: true });
     } catch (err: any) {
       setError(err?.message || "Invalid email or password. Please try again.");
     } finally {

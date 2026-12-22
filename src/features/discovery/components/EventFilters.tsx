@@ -9,7 +9,7 @@ interface EventFiltersProps {
   onDateChange: (newDate: string) => void;
 }
 
-const SUGGESTED_LOCATIONS = ["Ibadan", "Lagos", "Abuja", "Virtual"];
+const SUGGESTED_LOCATIONS = ["Lagos", "Abuja", "Ibadan", "Online"];
 
 export const EventFilters: React.FC<EventFiltersProps> = ({
   locationValue,

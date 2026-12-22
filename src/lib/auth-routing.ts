@@ -48,3 +48,24 @@ export function getDefaultRouteForUser(
 
   return "/events";
 }
+
+/**
+ * Where to go after signing in: the page that sent the user to /login (via
+ * ProtectedRoute's `state.from`), if it is an in-app path, else their home route.
+ * Pages the user's role can't open are bounced by ProtectedRoute as usual.
+ */
+export const getPostLoginRoute = (user: any, locationState: unknown): string => {
+  const from = (locationState as { from?: { pathname?: string; search?: string } } | null)?.from;
+  const path = from?.pathname;
+  if (
+    typeof path === "string" &&
+    path.startsWith("/") &&
+    !path.startsWith("//") &&
+    !path.startsWith("/login") &&
+    !path.startsWith("/onboarding") &&
+    normalizeRole(user?.role) === "ATTENDEE"
+  ) {
+    return `${path}${from?.search || ""}`;
+  }
+  return getDefaultRouteForUser(user);
+};

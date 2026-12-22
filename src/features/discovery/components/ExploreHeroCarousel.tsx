@@ -87,7 +87,7 @@ export const ExploreHeroCarousel: React.FC<Props> = ({ events }) => {
                   <span>•</span>
                   <span className="flex items-center gap-1 text-neutral-300 truncate">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
-                    <span className="truncate">{currentEvent.location?.city || "Ibadan"}</span>
+                    <span className="truncate">{currentEvent.location?.city || currentEvent.location?.streetAddress || "Location TBA"}</span>
                   </span>
                 </div>
 

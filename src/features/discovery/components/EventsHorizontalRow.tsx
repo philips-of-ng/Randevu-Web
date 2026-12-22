@@ -83,7 +83,7 @@ export const EventHorizontalRow: React.FC<Props> = ({ title, subtitle, events })
                   day: "numeric",
                 })
               : event.date || "Date TBA",
-            location: event.location?.city || event.location?.streetAddress || event.location || "Ibadan",
+            location: event.location?.city || event.location?.streetAddress || "Location TBA",
             status: event.status || "LIVE",
           };
 

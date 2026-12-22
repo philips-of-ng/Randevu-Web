@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -56,6 +56,7 @@ import ScannerPage from "./features/organizer/scanner/ScannerPage";
 import SettingsPage from "./features/organizer/SettingsPage";
 import {
   getDefaultRouteForUser,
+  getPostLoginRoute,
   isOrganizerVerified,
   normalizeRole,
 } from "./lib/auth-routing";
@@ -94,13 +95,14 @@ const RootRouteHandler: React.FC = () => {
 
 const GuestOnlyLoginRoute: React.FC = () => {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return <FullScreenSessionLoader />;
   }
 
   if (user) {
-    return <Navigate to={getDefaultRouteForUser(user)} replace />;
+    return <Navigate to={getPostLoginRoute(user, location.state)} replace />;
   }
 
   return <LoginPage />;

@@ -18,7 +18,7 @@ export function normalizeBackendEvent(raw: any) {
     evt.image ||
     "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80";
 
-  const city = evt.city || evt.location?.city || "Ibadan";
+  const city = evt.city || evt.location?.city || "";
   const venue = evt.venue || evt.location?.streetAddress || evt.address || "";
 
   const rawTiers =

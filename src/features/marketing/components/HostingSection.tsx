@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, type Variants } from 'framer-motion';
 import GlowRedButton from '@/components/ui/GlowRedButton';
+import { useNavigate } from 'react-router-dom';
 import images from '@/assets/images';
 
 interface HostingSectionProps {
@@ -37,6 +38,7 @@ export const HostingSection: React.FC<HostingSectionProps> = ({
   backgroundImage = '/assets/images/party-hosting-bg.jpg',
   onStartHosting,
 }) => {
+  const navigate = useNavigate();
   return (
     <section className="relative flex min-h-[580px] w-full flex-col justify-between overflow-hidden bg-black px-6 py-12 text-white sm:min-h-[680px] sm:px-12 sm:py-16 md:px-20 md:py-20 lg:min-h-[760px]">
       <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
@@ -79,7 +81,7 @@ export const HostingSection: React.FC<HostingSectionProps> = ({
           <GlowRedButton
             label="Start hosting"
             className="font-sans !px-5 !py-2.5 !text-sm"
-            onClick={onStartHosting ?? (() => console.log('Start hosting clicked'))}
+            onClick={onStartHosting ?? (() => navigate('/onboarding'))}
           />
         </motion.div>
       </motion.div>

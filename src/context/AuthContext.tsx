@@ -64,26 +64,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
 
   const fetchCurrentUser = async () => {
-    console.info("[AuthContext] Step: fetchCurrentUser initiated. Checking stored token...");
     try {
       const storedToken = localStorage.getItem("randevu_token");
       if (!storedToken) {
-        console.warn("[AuthContext] fetchCurrentUser: No token found in localStorage.");
         setUser(null);
         setLoading(false);
         return;
       }
 
-      console.info("[AuthContext] fetchCurrentUser: Calling GET /auth/me with token...");
       const response = await apiClient.get("/auth/me");
       const raw = response.data;
-      console.debug("[AuthContext] fetchCurrentUser: Response received:", raw);
 
       const resolvedUser: User = raw?.user || raw?.data?.user || raw?.data;
       setUser(resolvedUser || null);
-      console.info("[AuthContext] fetchCurrentUser: User session successfully hydrated:", resolvedUser?.email);
-    } catch (err) {
-      console.error("[AuthContext] fetchCurrentUser error: Failed to fetch current user, clearing session.", err);
+    } catch {
+      // Expired or invalid token: start a fresh session.
       localStorage.removeItem("randevu_token");
       setToken(null);
       setUser(null);
@@ -93,68 +88,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    console.info("[AuthContext] Effect: Token state changed, running fetchCurrentUser(). Token exists:", Boolean(token));
     fetchCurrentUser();
   }, [token]);
 
   const setAuthSession = (newToken: string, newUser: User) => {
-    console.info("[AuthContext] Step: setAuthSession executing for user:", newUser?.email);
     localStorage.setItem("randevu_token", newToken);
     setToken(newToken);
     setUser(newUser);
-    console.info("[AuthContext] setAuthSession: Session state successfully stored and updated.");
   };
 
   const login = async (input: LoginInput): Promise<User> => {
-    console.info("[AuthContext] Step: login called with raw plain payload:", input);
+    const response = await apiClient.post("/auth/login", input);
+    const raw = response.data;
+    const receivedToken: string = raw?.token || raw?.data?.token;
+    const receivedUser: User = raw?.user || raw?.data?.user;
 
-    try {
-      console.info("[AuthContext] login: Dispatching POST /auth/login request...");
-      const response = await apiClient.post("/auth/login", input);
-      const raw = response.data;
-      console.debug("[AuthContext] login: Response payload received:", raw);
-
-      const receivedToken: string = raw?.token || raw?.data?.token;
-      const receivedUser: User = raw?.user || raw?.data?.user;
-
-      if (!receivedToken) {
-        console.warn("[AuthContext] login warning: Response succeeded but token was missing!");
-      }
-
-      // A normal sign-in ends any door-staff (gate) session on this device.
-      clearGateEventId();
-      setAuthSession(receivedToken, receivedUser);
-      console.info("[AuthContext] Step: login completed successfully for user:", receivedUser?.email);
-      return receivedUser;
-    } catch (err) {
-      console.error("[AuthContext] login error: Failed during login request.", err);
-      throw err;
+    if (!receivedToken || !receivedUser) {
+      throw new Error("Sign-in failed. Please try again.");
     }
+
+    // A normal sign-in ends any door-staff (gate) session on this device.
+    clearGateEventId();
+    setAuthSession(receivedToken, receivedUser);
+    return receivedUser;
   };
 
   const register = async (input: RegisterInput): Promise<User> => {
-    console.info("[AuthContext] Step: register called with raw plain payload:", input);
+    const response = await apiClient.post("/auth/register", input);
+    const raw = response.data;
+    const receivedToken: string = raw?.token || raw?.data?.token;
+    const receivedUser: User = raw?.user || raw?.data?.user;
 
-    try {
-      console.info("[AuthContext] register: Dispatching POST /auth/register request...");
-      const response = await apiClient.post("/auth/register", input);
-      const raw = response.data;
-      console.debug("[AuthContext] register: Response payload received:", raw);
-
-      const receivedToken: string = raw?.token || raw?.data?.token;
-      const receivedUser: User = raw?.user || raw?.data?.user;
-
-      setAuthSession(receivedToken, receivedUser);
-      console.info("[AuthContext] Step: register completed successfully for user:", receivedUser?.email);
-      return receivedUser;
-    } catch (err) {
-      console.error("[AuthContext] register error: Failed during registration request.", err);
-      throw err;
+    if (!receivedToken || !receivedUser) {
+      throw new Error("Sign-up failed. Please try again.");
     }
+
+    setAuthSession(receivedToken, receivedUser);
+    return receivedUser;
   };
 
   const logout = () => {
-    console.info("[AuthContext] Step: logout triggered. Clearing storage and redirecting...");
     localStorage.removeItem("randevu_token");
     clearGateEventId();
     setToken(null);
