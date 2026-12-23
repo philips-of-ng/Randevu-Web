@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, ApiError } from "@/lib/api-client";
 import { useAuth, User } from "./AuthContext";
 
 export type VerificationStatus = "unverified" | "pending" | "verified";
@@ -145,6 +145,12 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     // Never send a consumed OTP (it would count as a failed attempt) or client-only fields.
     const { otp: _otp, devOtp: _devOtp, emailVerifiedAt: _verifiedAt, ...rest } = merged;
 
+    // A photo picked before photos were resized can be several MB and would be
+    // rejected (1 MB body limit); sign up without it rather than failing.
+    if (typeof rest.avatarUrl === "string" && rest.avatarUrl.length > 300_000) {
+      delete rest.avatarUrl;
+    }
+
     const payload = {
       ...rest,
       role: resolvedRole,
@@ -153,8 +159,28 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         typeof merged.stripeAdded === "boolean" ? merged.stripeAdded : false,
     };
 
+    // The API uploads the photo to Cloudinary. If that upload is unavailable (503) or the
+    // photo itself is rejected, finish signup without it rather than blocking the account.
+    const post = async () => {
+      try {
+        return await apiClient.post("/onboarding/complete", payload);
+      } catch (err) {
+        const status = err instanceof ApiError ? err.status : undefined;
+        const photoProblem =
+          status === 503 ||
+          status === 413 ||
+          (status === 400 && /avatar|image|photo/i.test((err as Error).message));
+        if (payload.avatarUrl && photoProblem) {
+          const { avatarUrl: _dropped, ...withoutPhoto } = payload;
+          updateData({ avatarUrl: undefined });
+          return await apiClient.post("/onboarding/complete", withoutPhoto);
+        }
+        throw err;
+      }
+    };
+
     try {
-      const response = await apiClient.post("/onboarding/complete", payload);
+      const response = await post();
       const raw = response.data;
       const receivedToken: string = raw?.token || raw?.data?.token;
       const receivedUser: User = raw?.user || raw?.data?.user;

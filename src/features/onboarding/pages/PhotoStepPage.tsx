@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { OnboardingContinueButton } from "../components/ContinueBtn";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { prepareAvatar } from "@/lib/image";
 
 export const PhotoStepPage: React.FC = () => {
   const navigate = useNavigate();
@@ -13,6 +14,8 @@ export const PhotoStepPage: React.FC = () => {
   const [photoPreview, setPhotoPreview] = useState<string | null>(
     data.avatarUrl || null
   );
+  const [processing, setProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const handleNext = () => {
     // If a photo was selected, ensure it's saved in context before moving on
@@ -26,16 +29,21 @@ export const PhotoStepPage: React.FC = () => {
     navigate("/onboarding/step-3");
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result as string;
-        setPhotoPreview(base64String);
-        updateData({ avatarUrl: base64String });
-      };
-      reader.readAsDataURL(file);
+    e.target.value = ""; // allow re-picking the same file
+    if (!file) return;
+    setPhotoError(null);
+    setProcessing(true);
+    try {
+      // Phone photos are several MB; shrink to a small square so signup stays under the API's 1 MB limit.
+      const dataUrl = await prepareAvatar(file);
+      setPhotoPreview(dataUrl);
+      updateData({ avatarUrl: dataUrl });
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "That photo couldn't be used. Try another one.");
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -73,7 +81,7 @@ export const PhotoStepPage: React.FC = () => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           className="hidden"
           onChange={handleFileChange}
         />
@@ -83,6 +91,8 @@ export const PhotoStepPage: React.FC = () => {
           <motion.button
             type="button"
             onClick={triggerFileInput}
+            disabled={processing}
+            aria-label={photoPreview ? "Change profile photo" : "Add profile photo"}
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{
@@ -133,6 +143,13 @@ export const PhotoStepPage: React.FC = () => {
               )}
             </AnimatePresence>
           </motion.button>
+
+          {processing && <p className="mt-3 text-xs text-neutral-400">Preparing photo…</p>}
+          {photoError && (
+            <p role="alert" className="mt-3 max-w-xs text-center text-xs text-red-400">
+              {photoError}
+            </p>
+          )}
 
           {/* Skip Action */}
           <motion.button
