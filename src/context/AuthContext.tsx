@@ -130,6 +130,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     localStorage.removeItem("randevu_token");
     clearGateEventId();
+    // Offline ticket copies and saved events belong to this person; don't leave them on a shared device.
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("randevu_wallet_v1") || k.startsWith("randevu_saved_v1"))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* ignore */
+    }
     setToken(null);
     setUser(null);
     window.location.href = "/";

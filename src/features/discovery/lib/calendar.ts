@@ -39,3 +39,27 @@ export function downloadIcs(opts: {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
+
+/** Opens Google Calendar's "new event" screen, pre-filled. */
+export function googleCalendarUrl(opts: {
+  title: string;
+  start: Date;
+  end: Date;
+  location?: string;
+  description?: string;
+  url?: string;
+}) {
+  const details = [opts.description?.slice(0, 600), opts.url].filter(Boolean).join("\n\n");
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: opts.title,
+    dates: `${icsDate(opts.start)}/${icsDate(opts.end)}`,
+    ...(opts.location ? { location: opts.location } : {}),
+    ...(details ? { details } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/** Google Maps directions to a place, for the ticket and event pages. */
+export const directionsUrl = (place: string) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;

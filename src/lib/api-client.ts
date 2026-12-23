@@ -78,7 +78,3 @@ apiClient.interceptors.response.use(
 );
 
 /** Reads the user-facing message from any thrown value. */
-export const getApiErrorMessage = (err: unknown, fallback: string): string => {
-  if (err instanceof Error && err.message) return err.message;
-  return fallback;
-};

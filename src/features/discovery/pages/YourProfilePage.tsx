@@ -7,6 +7,7 @@ import { apiClient } from "../../../lib/api-client";
 import { prepareAvatar } from "../../../lib/image";
 import Avatar from "@/components/ui/Avatar";
 import { isTicketPast, useMyTickets } from "../hooks/useMyTickets";
+import OrderHistory from "../components/OrderHistory";
 
 type Field = "fullName" | "phoneNumber";
 
@@ -267,6 +268,8 @@ export const YourProfilePage: React.FC = () => {
           {user?.location && <Row label="Location" value={user.location} />}
         </dl>
       </section>
+
+      <OrderHistory />
 
       {/* Sign out */}
       <section className="mt-14">

@@ -108,9 +108,6 @@ export async function getMyOrganizerEvents(): Promise<AdminEvent[]> {
   const res = await apiClient.get("/organizer/events");
   return pickList<AdminEvent>(res, ["events"]);
 }
-export async function getMyOrganizerAnalytics(): Promise<Record<string, unknown>> {
-  return pickData<Record<string, unknown>>(await apiClient.get("/organizer/analytics"));
-}
 export async function exportMyOrganizerAnalytics(): Promise<Blob> {
   const res = await apiClient.get("/organizer/analytics/export", { responseType: "blob" });
   return res.data as Blob;
@@ -128,8 +125,4 @@ export async function adminListEvents(params?: Record<string, string | number | 
   } catch {
     return getMyOrganizerEvents();
   }
-}
-export async function adminListOrders(params?: Record<string, string | number | undefined>): Promise<AdminOrder[]> {
-  const res = await apiClient.get("/admin/orders", { params });
-  return pickList<AdminOrder>(res, ["orders"]);
 }

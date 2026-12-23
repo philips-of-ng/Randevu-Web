@@ -13,12 +13,27 @@ import {
   ExternalLink,
   X,
   ImageOff,
+  Pencil,
+  MoreHorizontal,
+  EyeOff,
+  Eye,
+  CopyPlus,
+  Ban,
+  Trash2,
+  Mail,
+  ScanLine,
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { buildGateLink } from "@/lib/gate-session";
 import { getTierSaleStatus } from "@/features/discovery/utils/normalizeEvent";
 import DoorStaffPanel from "@/features/organizer/door-staff/DoorStaffPanel";
 import type { RevealedPin } from "@/features/organizer/door-staff/doorStaffApi";
+import { useAuth } from "@/context/AuthContext";
+import { isFormDirty, loadDraft, saveDraft } from "../create/lib/draft";
+import { eventToDraft } from "../manage/duplicate";
+import { ConfirmModal, EditEventModal, PosterQrModal } from "../manage/EventManageModals";
+
+type ManageModal = "edit" | "qr" | "unpublish" | "publish" | "cancel" | "delete" | "duplicate" | null;
 
 interface TicketTier {
   id: string;
@@ -122,7 +137,12 @@ export const EventDetailsPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
 
-  const [copied, setCopied] = useState<"share" | "gate" | null>(null);
+  const { user } = useAuth();
+  const userId = user?.id ? String(user.id) : undefined;
+  const [copied, setCopied] = useState<"share" | "gate" | "emails" | null>(null);
+  const [modal, setModal] = useState<ManageModal>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   // PINs set in the create-event wizard, passed along once so they can be shared.
   const routerLocation = useLocation();
   const [wizardHandoff] = useState(
@@ -262,13 +282,45 @@ export const EventDetailsPage: React.FC = () => {
     }
   };
 
-  const copy = (kind: "share" | "gate") => {
+  const copy = (kind: "share" | "gate" | "emails") => {
     if (!eventId) return;
     const text =
-      kind === "share" ? `${window.location.origin}/events/${eventId}` : buildGateLink(eventId);
+      kind === "share"
+        ? `${window.location.origin}/events/${eventId}`
+        : kind === "gate"
+          ? buildGateLink(eventId)
+          : [...new Set(guests.map((g) => g.email).filter(Boolean))].join(", ");
     navigator.clipboard.writeText(text);
     setCopied(kind);
     setTimeout(() => setCopied(null), 2000);
+  };
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const setStatus = async (next: "DRAFT" | "PUBLISHED" | "CANCELLED", message: string) => {
+    await apiClient.patch(`/events/${encodeURIComponent(eventId!)}`, { status: next });
+    setModal(null);
+    setNotice(message);
+    await fetchEventCommandCenter();
+  };
+
+  const deleteEvent = async () => {
+    await apiClient.delete(`/events/${encodeURIComponent(eventId!)}`);
+    navigate("/organizer/events", { replace: true });
+  };
+
+  const duplicate = (force = false) => {
+    const existing = loadDraft(userId);
+    if (!force && existing && isFormDirty(existing.form)) {
+      setModal("duplicate");
+      return;
+    }
+    saveDraft(userId, eventToDraft(eventData));
+    navigate("/organizer/events/create");
   };
 
   const guestList = Array.isArray(guests) ? guests : [];
@@ -429,6 +481,24 @@ export const EventDetailsPage: React.FC = () => {
     },
   ];
 
+  const editable = lifecycle === "live" || lifecycle === "draft";
+  const canDelete = ticketsSold === 0 && guestList.length === 0 && !(analytics?.totalOrders);
+  const whenLabel = fmtWhen(startDateRaw) || "";
+  const icon = "h-4 w-4 shrink-0";
+  const menuItems: Array<{ key: string; label?: string; icon?: React.ReactNode; onClick?: () => void; danger?: boolean; divider?: boolean }> = [
+    { key: "public", label: "Open public page", icon: <ExternalLink className={icon} />, onClick: () => window.open(`/events/${eventId}`, "_blank", "noopener") },
+    { key: "gate", label: copied === "gate" ? "Door link copied" : "Copy door staff link", icon: <Copy className={icon} />, onClick: () => copy("gate") },
+    { key: "dup", label: "Duplicate event", icon: <CopyPlus className={icon} />, onClick: () => duplicate() },
+    ...(lifecycle === "live"
+      ? [{ key: "hide", label: "Hide from public", icon: <EyeOff className={icon} />, onClick: () => setModal("unpublish") }]
+      : lifecycle === "draft"
+        ? [{ key: "pub", label: "Publish", icon: <Eye className={icon} />, onClick: () => setModal("publish") }]
+        : []),
+    ...(editable || canDelete ? [{ key: "d1", divider: true }] : []),
+    ...(editable ? [{ key: "cancel", label: "Cancel event", icon: <Ban className={icon} />, onClick: () => setModal("cancel"), danger: true }] : []),
+    ...(canDelete ? [{ key: "del", label: "Delete event", icon: <Trash2 className={icon} />, onClick: () => setModal("delete"), danger: true }] : []),
+  ];
+
   const guestTabs = [
     { id: "all", label: "Everyone", count: guestList.length },
     { id: "checked-in", label: "Checked in", count: checkedInCount },
@@ -492,7 +562,33 @@ export const EventDetailsPage: React.FC = () => {
             </p>
           )}
 
+          {lifecycle === "draft" && (
+            <div className="mt-6 flex flex-wrap items-center gap-3 border border-amber-300/30 bg-amber-300/[0.06] px-4 py-3">
+              <EyeOff className="h-4 w-4 shrink-0 text-amber-300" />
+              <p className="flex-1 text-[13px] text-neutral-200">
+                Hidden. Only you can see this event, and nobody can buy tickets.
+              </p>
+              <button
+                type="button"
+                onClick={() => setModal("publish")}
+                className="bg-white px-4 py-2 text-[12px] font-bold text-black hover:bg-[#E8202A] hover:text-white"
+              >
+                Publish
+              </button>
+            </div>
+          )}
+
           <div className="mt-auto flex flex-wrap gap-2 pt-8">
+            {editable && (
+              <button
+                type="button"
+                onClick={() => setModal("edit")}
+                className="inline-flex items-center gap-2 bg-[#E8202A] px-5 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#ff2f39]"
+              >
+                <Pencil className="h-4 w-4" />
+                Edit event
+              </button>
+            )}
             <button
               type="button"
               onClick={() => copy("share")}
@@ -501,33 +597,70 @@ export const EventDetailsPage: React.FC = () => {
               {copied === "share" ? <CheckCircle2 className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied === "share" ? "Link copied" : "Copy share link"}
             </button>
-            <Link
-              to={`/events/${eventId}`}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={() => setModal("qr")}
               className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
             >
-              <ExternalLink className="h-4 w-4" />
-              Public page
-            </Link>
+              <QrCode className="h-4 w-4" />
+              QR & poster
+            </button>
             <button
               type="button"
               onClick={() => navigate(`/organizer/scanner?eventId=${encodeURIComponent(eventId || "")}`)}
               className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
             >
-              <QrCode className="h-4 w-4" />
+              <ScanLine className="h-4 w-4" />
               Scan tickets
             </button>
-            <button
-              type="button"
-              onClick={() => copy("gate")}
-              title="Door staff open this link and enter their 6-digit access PIN"
-              className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
-            >
-              {copied === "gate" ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-              {copied === "gate" ? "Door link copied" : "Door staff link"}
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                aria-label="More actions"
+                onClick={() => setMoreOpen((v) => !v)}
+                className="inline-flex h-full items-center gap-2 border border-white/15 px-3.5 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+                <span className="sm:hidden">More</span>
+              </button>
+              {moreOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+                  <div
+                    role="menu"
+                    onClick={() => setMoreOpen(false)}
+                    className="absolute left-0 z-40 mt-2 w-64 border border-white/10 bg-[#111113] py-1 shadow-2xl sm:left-auto sm:right-0"
+                  >
+                    {menuItems.map((m) =>
+                      m.divider ? (
+                        <div key={m.key} className="my-1 h-px bg-white/10" />
+                      ) : (
+                        <button
+                          key={m.key}
+                          type="button"
+                          role="menuitem"
+                          onClick={m.onClick}
+                          className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-[13px] font-semibold transition-colors hover:bg-white/[0.05] ${
+                            m.danger ? "text-[#ff4d55]" : "text-neutral-200"
+                          }`}
+                        >
+                          {m.icon}
+                          {m.label}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
+          {notice && (
+            <p role="status" className="mt-4 border border-emerald-500/30 bg-emerald-950/30 px-4 py-3 text-[13px] text-emerald-200">
+              {notice}
+            </p>
+          )}
         </div>
       </section>
 
@@ -640,6 +773,17 @@ export const EventDetailsPage: React.FC = () => {
             <p className={label}>Guest list</p>
             <h2 className="mt-1 font-serif text-3xl leading-none text-white">Who's coming</h2>
           </div>
+          <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => copy("emails")}
+            disabled={guestList.length === 0}
+            title="Copy every guest's email, ready to paste into your mail app"
+            className="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-[13px] font-bold text-white transition-colors hover:border-white/40 disabled:opacity-40"
+          >
+            {copied === "emails" ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Mail className="h-4 w-4" />}
+            {copied === "emails" ? "Emails copied" : "Copy emails"}
+          </button>
           <button
             type="button"
             onClick={handleExportGuestsCsv}
@@ -649,6 +793,7 @@ export const EventDetailsPage: React.FC = () => {
             <Download className="h-4 w-4" />
             Export CSV
           </button>
+          </div>
         </div>
 
         <div className="flex flex-col gap-3 border-b border-white/10 sm:flex-row sm:items-end sm:justify-between">
@@ -733,6 +878,92 @@ export const EventDetailsPage: React.FC = () => {
           </table>
         </div>
       </section>
+
+      <AnimatePresence>
+        {modal === "edit" && (
+          <EditEventModal
+            event={eventData}
+            hasSales={ticketsSold > 0}
+            onClose={() => setModal(null)}
+            onSaved={async () => {
+              setModal(null);
+              setNotice("Changes saved.");
+              await fetchEventCommandCenter();
+            }}
+          />
+        )}
+        {modal === "qr" && eventId && (
+          <PosterQrModal eventId={eventId} title={eventData.title || "Event"} when={whenLabel} onClose={() => setModal(null)} />
+        )}
+        {modal === "unpublish" && (
+          <ConfirmModal
+            title="Hide this event?"
+            body={
+              <>
+                <p>It disappears from Discover and its link stops selling tickets. Tickets already sold stay valid.</p>
+                <p>You can publish it again any time.</p>
+              </>
+            }
+            confirmLabel="Hide event"
+            onClose={() => setModal(null)}
+            onConfirm={() => setStatus("DRAFT", "Event hidden. Only you can see it now.")}
+          />
+        )}
+        {modal === "publish" && (
+          <ConfirmModal
+            title="Publish this event?"
+            body={<p>It shows up on Discover and anyone with the link can buy tickets while sales are open.</p>}
+            confirmLabel="Publish"
+            onClose={() => setModal(null)}
+            onConfirm={() => setStatus("PUBLISHED", "Event published. It's live on Discover.")}
+          />
+        )}
+        {modal === "cancel" && (
+          <ConfirmModal
+            title="Cancel this event?"
+            danger
+            typeToConfirm="CANCEL"
+            body={
+              <>
+                <p>
+                  Ticket sales stop straight away
+                  {ticketsSold > 0
+                    ? ` and all ${ticketsSold.toLocaleString()} ${ticketsSold === 1 ? "ticket" : "tickets"} are refunded in full to the card that paid.`
+                    : "."}
+                </p>
+                <p className="text-neutral-400">This can't be undone. To run it again later, duplicate the event.</p>
+              </>
+            }
+            confirmLabel="Cancel event"
+            onClose={() => setModal(null)}
+            onConfirm={() =>
+              setStatus(
+                "CANCELLED",
+                ticketsSold > 0 ? "Event cancelled. Refunds are on their way to every buyer." : "Event cancelled.",
+              )
+            }
+          />
+        )}
+        {modal === "delete" && (
+          <ConfirmModal
+            title="Delete this event?"
+            danger
+            body={<p>Nobody has bought a ticket, so it can be removed completely. This can't be undone.</p>}
+            confirmLabel="Delete"
+            onClose={() => setModal(null)}
+            onConfirm={deleteEvent}
+          />
+        )}
+        {modal === "duplicate" && (
+          <ConfirmModal
+            title="Replace your draft?"
+            body={<p>You have an unfinished event in the create form. Duplicating this one replaces that draft.</p>}
+            confirmLabel="Replace and duplicate"
+            onClose={() => setModal(null)}
+            onConfirm={async () => duplicate(true)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Add ticket type */}
       <AnimatePresence>

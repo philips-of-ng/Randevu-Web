@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, type Variants } from 'framer-motion';
 import DeviceMockup from './DeviceMockup';
+import { CreateScreen, DoorScreen, SellScreen } from './PhoneScreens';
 
 const textFadeLeftVariants: Variants = {
   hidden: { opacity: 0, x: -40 },
@@ -62,7 +63,9 @@ export const FeaturesShowcaseSection: React.FC = () => {
             variants={mockupContainerVariants}
             className="flex w-full justify-center md:justify-end"
           >
-            <DeviceMockup placeholderText="Product mockup here" />
+            <DeviceMockup>
+              <CreateScreen />
+            </DeviceMockup>
           </motion.div>
         </motion.div>
 
@@ -78,7 +81,9 @@ export const FeaturesShowcaseSection: React.FC = () => {
             variants={mockupContainerVariants}
             className="flex w-full justify-center md:justify-start"
           >
-            <DeviceMockup placeholderText="Product mockup here" />
+            <DeviceMockup>
+              <SellScreen />
+            </DeviceMockup>
           </motion.div>
 
           {/* Text Content */}
@@ -117,7 +122,9 @@ export const FeaturesShowcaseSection: React.FC = () => {
             variants={mockupContainerVariants}
             className="flex w-full justify-center md:justify-end"
           >
-            <DeviceMockup placeholderText="Product mockup here" />
+            <DeviceMockup>
+              <DoorScreen />
+            </DeviceMockup>
           </motion.div>
         </motion.div>
 

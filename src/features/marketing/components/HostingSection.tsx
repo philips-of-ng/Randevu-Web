@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import images from '@/assets/images';
 
 interface HostingSectionProps {
-  backgroundImage?: string;
   onStartHosting?: () => void;
 }
 
@@ -35,7 +34,6 @@ const copyFadeVariants: Variants = {
 };
 
 export const HostingSection: React.FC<HostingSectionProps> = ({
-  backgroundImage = '/assets/images/party-hosting-bg.jpg',
   onStartHosting,
 }) => {
   const navigate = useNavigate();

@@ -8,6 +8,7 @@ import {
   isEventSoldOut,
   type PublicEvent,
 } from "../../utils/publicEvents";
+import SaveButton from "./SaveButton";
 
 /**
  * Flyer-first event card. The date sits on the poster like a stub, and the
@@ -24,9 +25,10 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
   const price = formatPriceFrom(event);
 
   return (
+    <div className={`group relative ${className}`}>
     <Link
       to={`/events/${encodeURIComponent(event.id)}`}
-      className={`group block outline-none ${className}`}
+      className="block outline-none"
       aria-label={`${event.title}, ${parts ? `${parts.weekday} ${parts.day} ${parts.month}` : "date to be announced"}, ${formatEventPlace(event)}`}
     >
       <div className="relative aspect-[4/5] overflow-hidden rounded-[6px] bg-neutral-900 ring-1 ring-white/[0.06] transition duration-300 group-hover:ring-white/20 group-focus-visible:ring-2 group-focus-visible:ring-[#E8202A]">
@@ -73,6 +75,11 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
         </p>
       </div>
     </Link>
+      {/* Over the poster, outside the link so it's its own control. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5]">
+        <SaveButton event={event} className="pointer-events-auto absolute bottom-3 right-3" />
+      </div>
+    </div>
   );
 };
 

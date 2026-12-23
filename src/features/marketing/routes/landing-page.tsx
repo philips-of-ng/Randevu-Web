@@ -1,5 +1,4 @@
 import Navbar from '@/components/ui/Navbar'
-import React from 'react'
 import { HeroSection } from '../components/HeroSection'
 import HostingSection from '../components/HostingSection'
 import PopularEventsSection from '@/features/discovery/components/PopularEventsSection'

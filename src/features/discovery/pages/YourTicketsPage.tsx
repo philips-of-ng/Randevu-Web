@@ -2,10 +2,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
-import { ChevronLeft, ChevronRight, RefreshCw, Sun, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CloudOff, Navigation, RefreshCw, Sun, X } from "lucide-react";
 import { isTicketPast, useMyTickets, type WalletTicket } from "../hooks/useMyTickets";
 import { useCatalog } from "../hooks/useCatalog";
+import { useSavedEvents } from "../lib/saved";
+import { directionsUrl } from "../lib/calendar";
+import { isEventOver } from "../utils/publicEvents";
+import { useAuth } from "@/context/AuthContext";
 import PosterCard from "../components/ui/PosterCard";
+import CalendarMenu from "../components/ui/CalendarMenu";
 
 interface EventGroup {
   eventId: string;
@@ -177,6 +182,27 @@ const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () 
           </button>
         )}
       </div>
+      {ticket.state === "ready" && group.start && (
+        <div onClick={(e) => e.stopPropagation()} className="mt-4 flex flex-wrap justify-center gap-2">
+          <CalendarMenu
+            id={group.eventId || group.title}
+            title={group.title}
+            start={group.start}
+            location={group.place}
+            url={group.eventId ? `${window.location.origin}/events/${group.eventId}` : undefined}
+          />
+          {!/^online event$|venue tba/i.test(group.place) && (
+            <a
+              href={directionsUrl(group.place)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:border-white"
+            >
+              <Navigation className="h-3.5 w-3.5" /> Directions
+            </a>
+          )}
+        </div>
+      )}
       {ticket.state === "ready" && (
         <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-neutral-500">
           <Sun className="h-3.5 w-3.5" /> Turn your screen brightness up for faster scanning
@@ -189,9 +215,11 @@ const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () 
 /* ---------- Page ---------- */
 
 export const YourTicketsPage: React.FC = () => {
-  const { data: tickets = [], isLoading, isError, refetch, isFetching } = useMyTickets();
+  const { data: tickets = [], isLoading, isError, refetch, isFetching, offlineSince } = useMyTickets();
   const { events: catalog } = useCatalog();
-  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const { user } = useAuth();
+  const { saved, toggle } = useSavedEvents(user?.id ? String(user.id) : undefined);
+  const [tab, setTab] = useState<"upcoming" | "past" | "saved">("upcoming");
   const [open, setOpen] = useState<{ group: EventGroup; index: number } | null>(null);
 
   const { upcoming, past } = useMemo(() => {
@@ -206,6 +234,14 @@ export const YourTicketsPage: React.FC = () => {
   }, [tickets]);
 
   const groups = tab === "upcoming" ? upcoming : past;
+
+  // Saved events, refreshed from the live catalog when it has them; finished ones drop to the end.
+  const savedEvents = useMemo(() => {
+    const live = new Map(catalog.map((e) => [e.id, e]));
+    const list = saved.map((e) => live.get(e.id) || e);
+    return [...list.filter((e) => !isEventOver(e)), ...list.filter((e) => isEventOver(e))];
+  }, [saved, catalog]);
+  const clearFinished = () => savedEvents.filter((e) => isEventOver(e)).forEach((e) => toggle(e));
   const picks = catalog.slice(0, 4);
 
   return (
@@ -224,6 +260,7 @@ export const YourTicketsPage: React.FC = () => {
           [
             ["upcoming", "Upcoming", upcoming.length],
             ["past", "Past", past.length],
+            ["saved", "Saved", saved.length],
           ] as const
         ).map(([id, label, n]) => (
           <button
@@ -241,8 +278,49 @@ export const YourTicketsPage: React.FC = () => {
         ))}
       </div>
 
+      {offlineSince && (
+        <p role="status" className="mt-6 flex items-start gap-2.5 border border-amber-300/30 bg-amber-300/[0.06] px-4 py-3 text-[13px] text-neutral-200">
+          <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <span>
+            You're offline. These are the tickets saved on this phone from{" "}
+            {new Date(offlineSince).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. They
+            still scan at the door.
+          </span>
+        </p>
+      )}
+
       <div className="mt-8">
-        {isLoading ? (
+        {tab === "saved" ? (
+          savedEvents.length === 0 ? (
+            <div className="border border-dashed border-white/15 px-6 py-14 text-center">
+              <p className="font-serif text-4xl text-white">Nothing saved yet.</p>
+              <p className="mt-2 text-sm text-neutral-400">Tap the heart on any event to keep it here for later.</p>
+              <Link
+                to="/events"
+                className="mt-6 inline-block bg-[#E8202A] px-6 py-3.5 text-[13px] font-bold text-white transition hover:bg-[#ff2f39]"
+              >
+                Browse events
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+                {savedEvents.map((e) => (
+                  <PosterCard key={e.id} event={e} className={isEventOver(e) ? "opacity-50" : ""} />
+                ))}
+              </div>
+              {savedEvents.some((e) => isEventOver(e)) && (
+                <button
+                  type="button"
+                  onClick={clearFinished}
+                  className="mt-8 cursor-pointer text-[13px] font-semibold text-neutral-400 underline-offset-4 hover:text-white hover:underline"
+                >
+                  Clear events that have finished
+                </button>
+              )}
+            </>
+          )
+        ) : isLoading ? (
           <div className="space-y-4">
             {[0, 1].map((i) => (
               <div key={i} className="h-40 animate-pulse bg-neutral-900" />

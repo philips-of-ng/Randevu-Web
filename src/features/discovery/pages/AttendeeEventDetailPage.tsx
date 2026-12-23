@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, ArrowLeft, Check, CalendarPlus, MapPin, Minus, Plus, Share2, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, MapPin, Minus, Plus, Share2, X } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
 import { getTierSaleStatus, normalizeBackendEvent, type SaleStatus } from "../utils/normalizeEvent";
 import {
@@ -14,7 +14,9 @@ import {
   relativeDayLabel,
 } from "../utils/publicEvents";
 import { useCatalog } from "../hooks/useCatalog";
-import { downloadIcs } from "../lib/calendar";
+import { directionsUrl } from "../lib/calendar";
+import CalendarMenu from "../components/ui/CalendarMenu";
+import SaveButton from "../components/ui/SaveButton";
 import PosterCard from "../components/ui/PosterCard";
 import Rail from "../components/ui/Rail";
 
@@ -249,6 +251,16 @@ export const AttendeeEventDetailPage: React.FC = () => {
                       <MapPin className="h-3.5 w-3.5" /> Open in Maps
                     </a>
                   )}
+                  {!isOnline && mapsQuery && (
+                    <a
+                      href={directionsUrl(mapsQuery)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ml-4 mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-[#E8202A]"
+                    >
+                      Directions
+                    </a>
+                  )}
                 </dd>
               </div>
             </dl>
@@ -262,24 +274,17 @@ export const AttendeeEventDetailPage: React.FC = () => {
                 {shared ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
                 {shared ? "Link copied" : "Share"}
               </button>
+              <SaveButton event={event} variant="outline" />
               {start && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadIcs({
-                      id: event.id,
-                      title: event.title,
-                      start,
-                      end: end && end > start ? end : new Date(start.getTime() + 3 * 3600_000),
-                      location: isOnline ? "Online" : mapsQuery,
-                      description: event.description,
-                      url: window.location.href,
-                    })
-                  }
-                  className="inline-flex cursor-pointer items-center gap-2 border border-white/15 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:border-white"
-                >
-                  <CalendarPlus className="h-3.5 w-3.5" /> Add to calendar
-                </button>
+                <CalendarMenu
+                  id={event.id}
+                  title={event.title}
+                  start={start}
+                  end={end}
+                  location={isOnline ? "Online" : mapsQuery}
+                  description={event.description}
+                  url={window.location.href}
+                />
               )}
             </div>
 

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, MapPin } from "lucide-react";
+import SaveButton from "./SaveButton";
 import {
   formatEventPlace,
   formatPriceFrom,
@@ -112,6 +113,7 @@ export const FeaturedHero: React.FC<{ events: PublicEvent[]; firstName?: string 
                   <span className="text-neutral-500 transition group-hover:text-white/80">{formatPriceFrom(current)}</span>
                   <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
                 </Link>
+                <SaveButton event={current} variant="outline" large />
               </div>
             </motion.div>
           </AnimatePresence>

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
+import { useAuth } from "@/context/AuthContext";
 
 export type TicketState = "ready" | "checked-in" | "refunded";
 
@@ -39,18 +40,64 @@ function toWalletTicket(raw: any): WalletTicket {
   };
 }
 
-/** GET /tickets/me: the signed-in attendee's tickets, newest first. */
+/**
+ * The last good copy of the wallet is kept on this device so passes still open
+ * with no signal at the door. It's removed on sign-out (see AuthContext).
+ */
+const WALLET_PREFIX = "randevu_wallet_v1";
+interface StoredWallet {
+  savedAt: number;
+  tickets: WalletTicket[];
+}
+const walletKey = (userId: string) => `${WALLET_PREFIX}:${userId}`;
+
+function readWallet(userId?: string): StoredWallet | null {
+  if (!userId) return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(walletKey(userId)) || "null");
+    return parsed && Array.isArray(parsed.tickets) && typeof parsed.savedAt === "number" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeWallet(userId: string | undefined, tickets: WalletTicket[]) {
+  if (!userId) return;
+  try {
+    localStorage.setItem(walletKey(userId), JSON.stringify({ savedAt: Date.now(), tickets }));
+  } catch {
+    /* storage full: the online wallet still works */
+  }
+}
+
+export type WalletResult = { tickets: WalletTicket[]; offlineSince: number | null };
+
+/** GET /tickets/me: the signed-in attendee's tickets, newest first. Falls back to the saved copy offline. */
 export function useMyTickets() {
-  return useQuery({
-    queryKey: ["my-tickets"],
+  const { user } = useAuth();
+  const userId = user?.id ? String(user.id) : undefined;
+  const query = useQuery<WalletResult>({
+    queryKey: ["my-tickets", userId],
     queryFn: async () => {
-      const res = await apiClient.get("/tickets/me");
-      const body = res.data;
-      const list = body?.data?.tickets || body?.data || body?.tickets || body || [];
-      return Array.isArray(list) ? list.map(toWalletTicket) : [];
+      try {
+        const res = await apiClient.get("/tickets/me");
+        const body = res.data;
+        const list = body?.data?.tickets || body?.data || body?.tickets || body || [];
+        const tickets = Array.isArray(list) ? list.map(toWalletTicket) : [];
+        writeWallet(userId, tickets);
+        return { tickets, offlineSince: null };
+      } catch (err) {
+        const stored = readWallet(userId);
+        // Only fall back when we couldn't reach the server, not on auth errors.
+        const status = (err as { status?: number })?.status;
+        if (stored && (!status || status >= 500)) return { tickets: stored.tickets, offlineSince: stored.savedAt };
+        throw err;
+      }
     },
     staleTime: 30_000,
+    retry: 1,
   });
+  return { ...query, data: query.data?.tickets, offlineSince: query.data?.offlineSince ?? null };
 }
 
 /** Past = checked in, refunded, or the event started more than 12 hours ago. */

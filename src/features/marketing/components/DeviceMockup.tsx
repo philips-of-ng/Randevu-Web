@@ -5,14 +5,15 @@ interface DeviceMockupProps {
   imageSrc?: string;
   altText?: string;
   className?: string;
-  placeholderText?: string;
+  /** A coded screen to show instead of an image. */
+  children?: React.ReactNode;
 }
 
 export const DeviceMockup: React.FC<DeviceMockupProps> = ({
   imageSrc,
   altText = 'Product screen preview',
   className = '',
-  placeholderText = 'Product mockup here',
+  children,
 }) => {
   return (
     <motion.div
@@ -48,12 +49,7 @@ export const DeviceMockup: React.FC<DeviceMockupProps> = ({
           loading="lazy"
         />
       ) : (
-        /* Empty / Wireframe state matching the design */
-        <div className="flex h-full w-full items-center justify-center p-6 text-center">
-          <span className="font-sans text-xs sm:text-sm font-medium tracking-wide text-neutral-400">
-            {placeholderText}
-          </span>
-        </div>
+        children
       )}
     </motion.div>
   );
