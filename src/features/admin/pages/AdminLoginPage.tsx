@@ -4,6 +4,7 @@ import { Shield, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "../api/adminApi";
 import { ADMIN_LOGIN_PATH, adminPath, isAdminRole } from "../routes/adminPaths";
+import Logo from "@/components/ui/Logo";
 
 export const AdminLoginPage: React.FC = () => {
   const { login, logout, user, token, loading } = useAuth();
@@ -42,6 +43,7 @@ export const AdminLoginPage: React.FC = () => {
     <div className="min-h-screen bg-black px-4 py-10 text-neutral-100">
       <div className="mx-auto flex min-h-[80vh] max-w-md items-center">
         <div className="w-full rounded-3xl border border-neutral-800/90 bg-neutral-950/90 p-7 shadow-2xl">
+          <Logo className="mb-8 block" />
           <div className="mb-6 flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 text-rose-400">
               <Shield className="h-5 w-5" />

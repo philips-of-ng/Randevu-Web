@@ -4,6 +4,7 @@ import { QrCode, KeyRound, ArrowRight } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useAuth, User } from "@/context/AuthContext";
 import { setGateEventId } from "@/lib/gate-session";
+import Logo from "@/components/ui/Logo";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,6 +76,9 @@ export const GateLoginPage: React.FC = () => {
     <div className="flex min-h-[100dvh] w-full items-center justify-center bg-black px-5 text-white antialiased">
       <div className="w-full max-w-sm space-y-8">
         <div className="space-y-3 text-center">
+          <div className="mb-8">
+            <Logo />
+          </div>
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-neutral-800 bg-neutral-900">
             <QrCode className="h-6 w-6 text-amber-400" />
           </div>

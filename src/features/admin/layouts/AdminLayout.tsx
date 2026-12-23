@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { BarChart3, CalendarDays, LayoutDashboard, LogOut, Menu, QrCode, Shield, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { adminPath, ADMIN_LOGIN_PATH } from "../routes/adminPaths";
+import Logo from "@/components/ui/Logo";
 
 const items = [
   { label: "Overview", to: adminPath("overview"), icon: LayoutDashboard },
@@ -39,10 +40,9 @@ export const AdminLayout: React.FC = () => {
       <aside className="hidden w-64 shrink-0 border-r border-neutral-900 bg-neutral-950/90 p-5 lg:flex lg:flex-col lg:justify-between">
         <div>
           <div className="mb-8 flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8202A] text-sm font-extrabold text-white">R</span>
             <div>
-              <p className="font-serif text-lg leading-none text-white">Randevu</p>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-500">Admin Control</p>
+              <Logo />
+              <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-500">Admin Control</p>
             </div>
           </div>
           {nav()}

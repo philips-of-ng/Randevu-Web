@@ -2,6 +2,7 @@ import React from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import images from "@/assets/images";
 import { OnboardingHeader } from "./Topbar";
+import Logo from "@/components/ui/Logo";
 
 export const OnboardingLayout: React.FC = () => {
   const navigate = useNavigate();
@@ -24,6 +25,10 @@ export const OnboardingLayout: React.FC = () => {
         {/* Ambient Dark Overlays */}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-black/60" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black" />
+
+        <div className="absolute left-12 top-10 z-10">
+          <Logo to="/" />
+        </div>
 
         {/* Brand Caption */}
         <div className="absolute bottom-12 left-12 right-12 z-10 flex flex-col gap-2">

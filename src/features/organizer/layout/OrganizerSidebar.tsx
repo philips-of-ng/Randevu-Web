@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import Logo from "@/components/ui/Logo";
 
 interface Props {
   collapsed: boolean;
@@ -50,16 +51,11 @@ export const OrganizerSidebar: React.FC<Props> = ({
               animate={{ opacity: 1, x: 0 }}
               className="flex items-center gap-3"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 font-extrabold text-black shadow-md shadow-amber-500/20">
-                R
-              </span>
-              <span className="font-serif text-xl font-medium tracking-tight text-white">
-                Randevu
-              </span>
+              <Logo to="/organizer/dashboard" />
             </motion.div>
           ) : (
-            <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 via-orange-500 to-red-500 font-extrabold text-black shadow-md shadow-amber-500/20">
-              R
+            <span className="mx-auto">
+              <Logo mark to="/organizer/dashboard" />
             </span>
           )}
 

@@ -12,7 +12,6 @@ export const Navbar: React.FC = () => {
     <header className="sticky top-0 z-50 w-full border-b border-neutral-900/80 bg-black/85 px-4 py-3 backdrop-blur-xl sm:px-8">
       <nav className="mx-auto flex max-w-7xl items-center justify-between gap-3">
         <BrandPill
-          brandName="Randevu"
           onMenuToggle={() => setIsOpen((prev) => !prev)}
         />
 

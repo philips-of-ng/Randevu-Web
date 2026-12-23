@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, type Variants } from 'framer-motion';
+import Logo from '@/components/ui/Logo';
 
 const footerContainerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -40,9 +41,7 @@ export const Footer: React.FC = () => {
         >
           {/* Brand Column */}
           <motion.div variants={columnVariants} className="col-span-2">
-            <span className="select-none font-serif text-2xl font-medium tracking-tight text-white">
-              Randevu
-            </span>
+            <Logo size="lg" />
             <p className="mt-4 max-w-sm text-xs leading-relaxed text-neutral-400 sm:text-sm">
               The premier social ticketing and event discovery platform. Built for hosts who demand vibe and attendees who demand unforgettable nights.
             </p>

@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
-import { NavLink, Outlet, useLocation, Link } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Compass, Ticket, User } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
+import Logo from "@/components/ui/Logo";
 
 const NAV = [
   { label: "Discover", path: "/events", icon: Compass, end: true },
@@ -65,9 +66,7 @@ export const AttendeeLayout: React.FC = () => {
 
       <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#0b0b0c]/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <Link to="/events" className="font-serif text-[26px] leading-none tracking-tight text-white">
-            Randévu<span className="text-[#E8202A]">.</span>
-          </Link>
+          <Logo to="/events" />
 
           <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
             {NAV.slice(0, 2).map((item) => (

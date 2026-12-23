@@ -5,6 +5,7 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import images from "@/assets/images";
 import { getPostLoginRoute } from "@/lib/auth-routing";
+import Logo from "@/components/ui/Logo";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -76,7 +77,7 @@ export const LoginPage: React.FC = () => {
             >
               Back to Home
             </button>
-            <span className="font-serif text-xl font-medium tracking-tight text-white">Randevu</span>
+            <Logo to="/" />
           </header>
 
           {/* Form Content */}
