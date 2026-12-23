@@ -931,6 +931,7 @@ export const EventDetailsPage: React.FC = () => {
                     ? ` and all ${ticketsSold.toLocaleString()} ${ticketsSold === 1 ? "ticket" : "tickets"} are refunded in full to the card that paid.`
                     : "."}
                 </p>
+                {ticketsSold > 0 && <p>Every ticket holder gets an email saying the event is cancelled.</p>}
                 <p className="text-neutral-400">This can't be undone. To run it again later, duplicate the event.</p>
               </>
             }

@@ -8,6 +8,7 @@ import { prepareAvatar } from "../../../lib/image";
 import Avatar from "@/components/ui/Avatar";
 import { isTicketPast, useMyTickets } from "../hooks/useMyTickets";
 import OrderHistory from "../components/OrderHistory";
+import ChangePasswordForm from "@/components/ChangePasswordForm";
 
 type Field = "fullName" | "phoneNumber";
 
@@ -266,6 +267,7 @@ export const YourProfilePage: React.FC = () => {
             action={editButton("phoneNumber")}
           />
           {user?.location && <Row label="Location" value={user.location} />}
+          <Row label="Password" value={<ChangePasswordForm />} />
         </dl>
       </section>
 

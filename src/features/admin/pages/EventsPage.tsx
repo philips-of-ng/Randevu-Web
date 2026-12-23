@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { adminListEvents, createEvent, createEventTier, deleteEvent, getEventById, getEventGuests, getErrorMessage, updateEvent } from "../api/adminApi";
@@ -11,25 +11,28 @@ export const EventsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState(sp.get("eventId") || "");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState({ total: 0, totalPages: 1 });
   const [selected, setSelected] = useState<AdminEvent | null>(null);
   const [guests, setGuests] = useState<AdminGuest[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const load = async () => {
+  const load = async (opts: { q?: string; status?: string; page?: number } = {}) => {
     setLoading(true); setError(null);
-    try { setEvents(await adminListEvents()); }
-    catch (e) { setError(getErrorMessage(e, "Failed to load events. /api/admin/events may be unavailable; showing fallback.")); }
+    try {
+      const r = await adminListEvents({ q: (opts.q ?? q).trim() || undefined, status: opts.status ?? status, page: opts.page ?? page, limit: 25 });
+      setEvents(r.items); setPages({ total: r.total, totalPages: r.totalPages });
+    }
+    catch (e) { setError(getErrorMessage(e, "Failed to load events.")); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void load(); }, []);
+  // Search runs on the server; wait for typing to pause.
+  useEffect(() => { const t = setTimeout(() => void load({ q, status, page }), 300); return () => clearTimeout(t); }, [q, status, page]); // eslint-disable-line
   useEffect(() => { const id = sp.get("eventId"); if (id) void openEvent(id); }, []); // eslint-disable-line
-
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    if (!s) return events;
-    return events.filter((e) => [e.id, e.title, e.status, e.city].some((v) => String(v || "").toLowerCase().includes(s)));
-  }, [events, q]);
+  const filtered = events;
+  const money = (n?: number) => `$${(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const openEvent = async (id: string) => {
     setError(null); setBusy(true);
@@ -92,7 +95,7 @@ export const EventsPage: React.FC = () => {
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-neutral-500">Admin / Events</p>
           <h1 className="mt-1 font-serif text-2xl font-normal tracking-tight text-white">Events Management</h1>
-          <p className="mt-1 text-xs text-neutral-400">List/filter events, inspect DRAFT/CANCELLED, edit, manage tiers, view guests, delete safely.</p>
+          <p className="mt-1 text-xs text-neutral-400">Every organizer's events. Search, filter by status, inspect, edit, manage tiers, view guests.</p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-full border border-neutral-800 px-4 py-2 text-xs font-semibold text-neutral-300 hover:text-white cursor-pointer"><RefreshCw className="h-3.5 w-3.5" />Refresh</button>
@@ -102,29 +105,41 @@ export const EventsPage: React.FC = () => {
       <ErrorBanner message={error} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Panel title="Events" className="xl:col-span-7" action={<span className="text-[10px] text-neutral-500">{filtered.length} shown</span>}>
+        <Panel title="Events" className="xl:col-span-7" action={<span className="text-[10px] text-neutral-500">{pages.total.toLocaleString()} total</span>}>
           <div className="mb-3 flex gap-2">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by id, title, status, city..." className="w-full rounded-xl border border-neutral-800 bg-neutral-900 py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-neutral-600" />
+              <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Title, venue, city, organizer or event ID" className="w-full rounded-xl border border-neutral-800 bg-neutral-900 py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-neutral-600" />
             </div>
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status" className="rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs text-white outline-none [color-scheme:dark]">
+              <option value="">All statuses</option>
+              {["PUBLISHED", "DRAFT", "CANCELLED", "COMPLETED"].map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
             <button type="button" onClick={() => q.trim() && void openEvent(q.trim())} className="rounded-xl border border-neutral-800 px-3 py-2 text-xs font-semibold text-neutral-200 hover:border-neutral-700 cursor-pointer">Lookup ID</button>
           </div>
-          {loading ? <div className="text-xs text-neutral-500">Loading events...</div> : filtered.length === 0 ? <EmptyState message="No events found. Try lookup by ID (works for DRAFT/CANCELLED via GET /api/events/:id)." /> : (
+          {loading ? <div className="text-xs text-neutral-500">Loading events...</div> : filtered.length === 0 ? <EmptyState message="No events match." /> : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-neutral-800 text-neutral-400"><tr><th className="py-2 pr-3 font-medium">Event</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Date</th><th className="py-2 font-medium">City</th></tr></thead>
+                <thead className="border-b border-neutral-800 text-neutral-400"><tr><th className="py-2 pr-3 font-medium">Event</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Date</th><th className="py-2 pr-3 font-medium text-right">Sold</th><th className="py-2 font-medium text-right">Gross</th></tr></thead>
                 <tbody className="divide-y divide-neutral-900">
                   {filtered.map((e) => (
                     <tr key={e.id} onClick={() => void openEvent(e.id)} className={`cursor-pointer hover:bg-neutral-900/50 ${selected?.id === e.id ? "bg-neutral-900/60" : ""}`}>
-                      <td className="py-3 pr-3"><p className="font-medium text-white">{e.title || "Untitled"}</p><p className="font-mono text-[10px] text-neutral-500">{e.id}</p></td>
+                      <td className="py-3 pr-3"><p className="font-medium text-white">{e.title || "Untitled"}</p><p className="text-[10px] text-neutral-500">{[e.organizer?.fullName || e.organizer?.email, e.city].filter(Boolean).join(" · ") || e.id}</p></td>
                       <td className="py-3 pr-3"><StatusPill value={e.status} /></td>
                       <td className="py-3 pr-3 text-neutral-400">{e.startDate ? new Date(e.startDate).toLocaleDateString() : "—"}</td>
-                      <td className="py-3 text-neutral-400">{e.city || "—"}</td>
+                      <td className="py-3 pr-3 text-right tabular-nums text-neutral-300">{typeof e.ticketsSold === "number" ? `${e.ticketsSold}${e.totalCapacity ? ` / ${e.totalCapacity}` : ""}` : "—"}</td>
+                      <td className="py-3 text-right tabular-nums text-neutral-300">{typeof e.grossRevenue === "number" ? money(e.grossRevenue) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {pages.totalPages > 1 && (
+                <div className="mt-3 flex items-center justify-between text-[11px] text-neutral-400">
+                  <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-full border border-neutral-800 px-3 py-1.5 disabled:opacity-40 cursor-pointer">Previous</button>
+                  <span>Page {page} of {pages.totalPages}</span>
+                  <button type="button" disabled={page >= pages.totalPages} onClick={() => setPage((p) => p + 1)} className="rounded-full border border-neutral-800 px-3 py-1.5 disabled:opacity-40 cursor-pointer">Next</button>
+                </div>
+              )}
             </div>
           )}
         </Panel>

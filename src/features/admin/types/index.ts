@@ -32,6 +32,11 @@ export interface AdminEvent {
   bannerUrl?: string;
   flyerUrl?: string;
   tiers?: AdminTicketTier[];
+  organizer?: { id?: string; fullName?: string; username?: string; email?: string };
+  totalCapacity?: number;
+  ticketsSold?: number;
+  paidOrders?: number;
+  grossRevenue?: number;
   [key: string]: unknown;
 }
 
@@ -68,6 +73,12 @@ export interface AdminOrder {
   buyer?: { id?: string; name?: string; email?: string; [key: string]: unknown };
   event?: { id?: string; title?: string; [key: string]: unknown };
   lineItems?: Array<Record<string, unknown>>;
+  user?: { id?: string; fullName?: string; email?: string };
+  platformFee?: number;
+  organizerShare?: number;
+  paymentIntentId?: string | null;
+  quantity?: number;
+  items?: Array<{ tier?: string; quantity?: number }>;
   [key: string]: unknown;
 }
 

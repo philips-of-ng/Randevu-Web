@@ -67,6 +67,25 @@ export const PayoutsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [openingDashboard, setOpeningDashboard] = useState(false);
+
+  // GET /organizer/stripe/dashboard-link. Open the tab first so popup blockers allow it.
+  const openStripeDashboard = async () => {
+    const tab = window.open("", "_blank");
+    try {
+      setOpeningDashboard(true);
+      const res = await apiClient.get("/organizer/stripe/dashboard-link");
+      const url: string | undefined = res.data?.data?.url || res.data?.url;
+      if (!url) throw new Error("Stripe didn't return a dashboard link. Try again.");
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    } catch (err) {
+      tab?.close();
+      setBanner({ type: "error", message: err instanceof Error && err.message ? err.message : "Couldn't open Stripe. Try again." });
+    } finally {
+      setOpeningDashboard(false);
+    }
+  };
   const [banner, setBanner] = useState<{
     type: "success" | "error";
     message: string;
@@ -315,19 +334,19 @@ export const PayoutsPage: React.FC = () => {
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {summary.stripeAccountId && (
-            <a
-              href="https://connect.stripe.com/express_login"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex items-center gap-2 px-4 py-3 text-[13px] font-bold transition-colors ${
+            <button
+              type="button"
+              onClick={openStripeDashboard}
+              disabled={openingDashboard}
+              className={`inline-flex items-center gap-2 px-4 py-3 text-[13px] font-bold transition-colors disabled:opacity-60 ${
                 isFullyReady
                   ? "border border-white/15 text-white hover:border-white/40"
                   : "border border-black/20 text-black hover:border-black/50"
               }`}
             >
               <LayoutDashboard className="h-4 w-4" />
-              Stripe dashboard
-            </a>
+              {openingDashboard ? "Opening Stripe…" : "Stripe dashboard"}
+            </button>
           )}
           {summary.stripeConnected ? (
             <button

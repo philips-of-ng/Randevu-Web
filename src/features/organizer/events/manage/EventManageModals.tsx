@@ -178,7 +178,9 @@ export const EditEventModal: React.FC<{
     }
   };
 
-  const datesChanged = f.start !== initial.start || f.end !== initial.end;
+  const whereChanged =
+    f.venue.trim() !== initial.venue || f.address.trim() !== initial.address || f.city.trim() !== initial.city;
+  const datesChanged = f.start !== initial.start || f.end !== initial.end || whereChanged;
   const flyerSrc = flyer || event?.bannerUrl || event?.flyerUrl;
 
   return (
@@ -239,7 +241,7 @@ export const EditEventModal: React.FC<{
           </div>
           {datesChanged && hasSales && (
             <p className="mt-2 text-[12px] text-amber-300">
-              People have already bought tickets. Let them know about the new time; they aren't told automatically.
+              Ticket holders will be emailed about date, time or location changes.
             </p>
           )}
         </fieldset>

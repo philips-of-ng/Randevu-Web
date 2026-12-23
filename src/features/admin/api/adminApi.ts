@@ -117,12 +117,32 @@ export async function getMyOrganizerActivities(): Promise<Array<Record<string, u
   return pickList<Record<string, unknown>>(res, ["activities"]);
 }
 
-// /api/admin/* (best-effort discovery; endpoints may vary by backend)
-export async function adminListEvents(params?: Record<string, string | number | undefined>): Promise<AdminEvent[]> {
-  try {
-    const res = await apiClient.get("/admin/events", { params });
-    return pickList<AdminEvent>(res, ["events"]);
-  } catch {
-    return getMyOrganizerEvents();
-  }
+export interface PageResult<T> {
+  items: T[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 }
+type ListParams = Record<string, string | number | undefined>;
+
+/** Reads { data: [...], pagination } (same shape as GET /admin/kyc). */
+async function adminPage<T>(path: string, params: ListParams): Promise<PageResult<T>> {
+  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""));
+  const res = await apiClient.get(path, { params: clean });
+  const raw = asObj(res.data);
+  const items = pickList<T>(res);
+  const p = asObj(raw.pagination);
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const limit = num(p.limit, Number(params.limit) || 20);
+  const total = num(p.total, items.length);
+  return { items, page: num(p.page, Number(params.page) || 1), limit, total, totalPages: num(p.totalPages, Math.max(1, Math.ceil(total / limit))) };
+}
+
+/** GET /admin/events: every organizer's events. q matches title, venue, city, organizer, or an exact id. */
+export const adminListEvents = (params: { q?: string; status?: string; organizerId?: string; page?: number; limit?: number }) =>
+  adminPage<AdminEvent>("/admin/events", params);
+
+/** GET /admin/orders. q matches buyer, event title, or an exact order / pi_ / cs_ id. */
+export const adminListOrders = (params: { q?: string; status?: string; eventId?: string; page?: number; limit?: number }) =>
+  adminPage<AdminOrder>("/admin/orders", params);

@@ -65,6 +65,12 @@ export const AttendeeEventDetailPage: React.FC = () => {
     },
   });
 
+  // Page view for the organizer's dashboard. Fire and forget; the API dedupes per visitor per day.
+  useEffect(() => {
+    if (!eventId) return;
+    apiClient.post(`/events/${encodeURIComponent(eventId)}/view`).catch(() => {});
+  }, [eventId]);
+
   const [qty, setQty] = useState<Record<string, number>>({});
   const [reserving, setReserving] = useState(false);
   const [error, setError] = useState<string | null>(null);

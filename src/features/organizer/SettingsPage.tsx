@@ -5,6 +5,7 @@ import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/context/AuthContext";
 import { prepareAvatar } from "@/lib/image";
 import Avatar from "@/components/ui/Avatar";
+import ChangePasswordForm from "@/components/ChangePasswordForm";
 
 /** Same rule as PATCH /auth/me. */
 const PHONE_RE = /^\+?[0-9]{7,15}$/;
@@ -243,6 +244,10 @@ export const SettingsPage: React.FC = () => {
                   : "Free events are open to you right away."}
             </span>
           </div>
+        </Row>
+
+        <Row title="Password" hint="Changing it signs you out on every other device.">
+          <ChangePasswordForm />
         </Row>
 
         <Row title="Session">

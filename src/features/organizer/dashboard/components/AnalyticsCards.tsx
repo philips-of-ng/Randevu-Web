@@ -64,10 +64,22 @@ export const AnalyticsCards: React.FC<AnalyticsCardsProps> = ({
       ),
       bar: sellThrough,
     },
+    {
+      label: "Page views",
+      value: metrics.pageVisits.toLocaleString(),
+      foot: metrics.pageVisits > 0 && metrics.ticketsSold > 0 ? (
+        <span className="text-neutral-500">
+          {Math.min(100, Math.round((metrics.ticketsSold / metrics.pageVisits) * 100))}% bought a ticket
+          {metrics.pageVisitsDelta ? <span className={metrics.pageVisitsDelta.trim().startsWith("-") ? " text-[#ff4d55]" : " text-emerald-400"}> · {metrics.pageVisitsDelta}</span> : null}
+        </span>
+      ) : (
+        <Delta value={metrics.pageVisitsDelta} fallback={rangeLabel} />
+      ),
+    },
   ];
 
   return (
-    <div className="grid gap-px border border-white/10 bg-white/10 sm:grid-cols-3">
+    <div className="grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
       {cells.map((cell) => (
         <div key={cell.label} className="bg-[#0b0b0c] p-5 sm:p-6">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">
