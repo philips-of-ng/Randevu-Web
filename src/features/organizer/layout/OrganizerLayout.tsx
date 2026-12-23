@@ -8,7 +8,7 @@ export const OrganizerLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-black text-neutral-100">
+    <div className="flex h-screen w-full overflow-hidden bg-[#0b0b0c] text-neutral-100 selection:bg-[#E8202A] selection:text-white">
       {/* Sidebar with Desktop Collapse + Mobile Drawer */}
       <OrganizerSidebar
         collapsed={collapsed}
@@ -20,7 +20,7 @@ export const OrganizerLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
         <OrganizerHeader onOpenMobileSidebar={() => setMobileOpen(true)} />
-        <main className="flex-1 overflow-y-auto px-4 py-6 sm:p-8">
+        <main id="main" className="flex-1 overflow-y-auto px-4 py-8 sm:px-8 sm:py-10">
           <div className="mx-auto max-w-7xl">
             <Outlet />
           </div>

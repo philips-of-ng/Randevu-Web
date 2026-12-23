@@ -1,18 +1,7 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { NavLink } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  LayoutDashboard,
-  CalendarDays,
-  QrCode,
-  Wallet,
-  Users,
-  Settings,
-  LogOut,
-  PanelLeftClose,
-  PanelLeft,
-  X,
-} from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CalendarDays, LayoutDashboard, LogOut, PanelLeft, PanelLeftClose, QrCode, Settings, Wallet, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/ui/Logo";
 
@@ -28,150 +17,106 @@ const NAV_ITEMS = [
   { label: "Events", path: "/organizer/events", icon: CalendarDays },
   { label: "Scanner", path: "/organizer/scanner", icon: QrCode },
   { label: "Payouts", path: "/organizer/payouts", icon: Wallet },
-  { label: "Team", path: "/organizer/team", icon: Users },
   { label: "Settings", path: "/organizer/settings", icon: Settings },
 ];
 
-export const OrganizerSidebar: React.FC<Props> = ({
-  collapsed,
-  setCollapsed,
-  mobileOpen,
-  setMobileOpen,
-}) => {
+export const OrganizerSidebar: React.FC<Props> = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
   const { logout } = useAuth();
 
-  const sidebarContent = (isMobile: boolean = false) => (
-    <div className="flex h-full flex-col justify-between p-4 sm:p-5">
-      {/* Top Header & Brand */}
-      <div>
-        <div className="flex items-center justify-between pb-8 pt-2">
-          {!collapsed || isMobile ? (
-            <motion.div
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-3"
-            >
-              <Logo to="/organizer/dashboard" />
-            </motion.div>
-          ) : (
-            <span className="mx-auto">
-              <Logo mark to="/organizer/dashboard" />
-            </span>
-          )}
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileOpen, setMobileOpen]);
 
-          {/* Desktop Toggle or Mobile Close */}
-          {isMobile ? (
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-2 text-neutral-400 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setCollapsed((prev) => !prev)}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className={`rounded-xl border border-neutral-800/80 bg-neutral-900/40 p-2 text-neutral-400 transition-all hover:bg-neutral-800 hover:text-white ${
-                collapsed ? "mx-auto mt-2" : ""
-              }`}
-            >
-              {collapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            </button>
-          )}
+  const content = (isMobile: boolean) => {
+    const compact = collapsed && !isMobile;
+    return (
+      <div className="flex h-full flex-col justify-between px-3 py-5">
+        <div>
+          <div className={`mb-10 flex items-center px-2 ${compact ? "flex-col gap-4" : "justify-between"}`}>
+            <Logo mark={compact} to="/organizer/dashboard" />
+            {isMobile ? (
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close menu"
+                className="cursor-pointer p-2 text-neutral-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCollapsed((v) => !v)}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="cursor-pointer p-1.5 text-neutral-500 transition hover:text-white"
+              >
+                {collapsed ? <PanelLeft className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
+
+          {!compact && <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-600">Host</p>}
+          <nav aria-label="Organizer" className="space-y-0.5">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  title={compact ? item.label : undefined}
+                  onClick={() => isMobile && setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `relative flex items-center gap-3 px-3 py-2.5 text-[14px] font-semibold transition-colors ${
+                      compact ? "justify-center" : ""
+                    } ${isActive ? "bg-white/[0.06] text-white" : "text-neutral-400 hover:bg-white/[0.03] hover:text-white"}`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[2px] bg-[#E8202A]" />}
+                      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                      {!compact && <span>{item.label}</span>}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Navigation List */}
-        <nav className="space-y-1.5">
-          {NAV_ITEMS.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                onClick={() => {
-                  if (isMobile) setMobileOpen(false);
-                }}
-                className={({ isActive }) =>
-                  `group relative flex items-center gap-3.5 rounded-xl px-3.5 py-3 text-sm font-semibold transition-all duration-200 ${
-                    isActive
-                      ? "bg-neutral-900/90 text-white shadow-inner"
-                      : "text-neutral-400 hover:bg-neutral-900/50 hover:text-neutral-200"
-                  } ${collapsed && !isMobile ? "justify-center px-0" : ""}`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <motion.div
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.95 }}
-                      transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                    >
-                      <Icon
-                        className={`h-5 w-5 shrink-0 transition-colors ${
-                          isActive
-                            ? "text-amber-500 drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]"
-                            : "text-neutral-400 group-hover:text-neutral-200"
-                        }`}
-                      />
-                    </motion.div>
-
-                    {(!collapsed || isMobile) && <span>{item.label}</span>}
-
-                    {/* Active Golden Accent Bar */}
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeNavIndicator"
-                        className="absolute right-2.5 h-4 w-1 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)]"
-                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                      />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
-        </nav>
+        <button
+          type="button"
+          onClick={logout}
+          title={compact ? "Sign out" : undefined}
+          className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 text-[14px] font-semibold text-neutral-500 transition hover:text-[#ff4d55] ${compact ? "justify-center" : ""}`}
+        >
+          <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+          {!compact && <span>Sign out</span>}
+        </button>
       </div>
-
-      {/* Logout Action */}
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.98 }}
-        onClick={logout}
-        className={`group flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold text-rose-500 transition-colors hover:bg-rose-950/20 ${
-          collapsed && !isMobile ? "justify-center px-0" : ""
-        }`}
-      >
-        <LogOut className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
-        {(!collapsed || isMobile) && <span>Logout</span>}
-      </motion.button>
-    </div>
-  );
+    );
+  };
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
-      <motion.aside
-        layout
-        transition={{ type: "spring", stiffness: 350, damping: 30 }}
-        className={`hidden lg:flex flex-col justify-between border-r border-neutral-900 bg-neutral-950/80 backdrop-blur-xl relative z-20 ${
-          collapsed ? "w-20" : "w-64"
+      <aside
+        className={`relative z-20 hidden shrink-0 border-r border-white/[0.06] bg-[#0b0b0c] transition-[width] duration-200 lg:block ${
+          collapsed ? "w-[76px]" : "w-60"
         }`}
       >
-        {sidebarContent(false)}
-      </motion.aside>
+        {content(false)}
+      </aside>
 
-      {/* Mobile Animated Slide-over Drawer */}
       <AnimatePresence>
         {mobileOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
               onClick={() => setMobileOpen(false)}
               className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             />
@@ -179,10 +124,10 @@ export const OrganizerSidebar: React.FC<Props> = ({
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ type: "spring", stiffness: 350, damping: 35 }}
-              className="absolute bottom-0 top-0 left-0 w-72 border-r border-neutral-800 bg-neutral-950 shadow-2xl"
+              transition={{ type: "spring", stiffness: 380, damping: 38 }}
+              className="absolute inset-y-0 left-0 w-72 border-r border-white/10 bg-[#0b0b0c]"
             >
-              {sidebarContent(true)}
+              {content(true)}
             </motion.div>
           </div>
         )}

@@ -30,7 +30,7 @@ export const EventPreview: React.FC<{ form: CreateEventFormData }> = ({ form }) 
       : "Sale date not set";
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl shadow-black/60">
+    <div className="overflow-hidden border border-neutral-800 bg-neutral-950 ">
       <div className="relative aspect-[4/5] w-full bg-neutral-900">
         {form.flyerUrl ? (
           <img src={form.flyerUrl} alt="" className="h-full w-full object-cover" />
@@ -42,11 +42,11 @@ export const EventPreview: React.FC<{ form: CreateEventFormData }> = ({ form }) 
         )}
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 to-transparent" />
         {form.eventType && (
-          <span className="absolute left-3 top-3 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur">
+          <span className="absolute left-3 top-3 border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur">
             {form.eventType}
           </span>
         )}
-        <span className="absolute right-3 top-3 rounded-full bg-brand-red px-2.5 py-1 text-[10px] font-semibold text-white">{priceLabel(form)}</span>
+        <span className="absolute right-3 top-3 bg-brand-red px-2.5 py-1 text-[10px] font-semibold text-white">{priceLabel(form)}</span>
         <div className="absolute inset-x-0 bottom-0 p-4">
           <h3 className="line-clamp-2 font-serif text-xl leading-tight text-white">{form.title.trim() || "Your event name"}</h3>
         </div>
@@ -62,7 +62,7 @@ export const EventPreview: React.FC<{ form: CreateEventFormData }> = ({ form }) 
         </p>
         <div className="flex items-center justify-between border-t border-neutral-900 pt-3">
           <span className="text-neutral-500">{salesLabel}</span>
-          <span className="rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold text-black">Get tickets</span>
+          <span className="bg-white px-3 py-1.5 text-[11px] font-semibold text-black">Get tickets</span>
         </div>
       </div>
     </div>

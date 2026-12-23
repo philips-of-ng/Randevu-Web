@@ -26,18 +26,18 @@ export const SalesTimeline: React.FC<{ form: CreateEventFormData; compact?: bool
   const opensLabel = form.salesStartMode === "on-publish" ? "When you publish" : formatDateTime(salesStart);
 
   return (
-    <div className={`rounded-xl border border-neutral-800 bg-neutral-950/60 ${compact ? "p-3" : "p-4"}`}>
+    <div className={` border border-neutral-800 bg-neutral-950/60 ${compact ? "p-3" : "p-4"}`}>
       <div className="relative h-9">
         <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-neutral-800" />
         {salesOk && (
           <div
-            className="absolute top-1 h-3 rounded-full bg-gradient-to-r from-brand-red/70 to-brand-red shadow-[0_0_14px_rgba(232,32,42,0.45)]"
+            className="absolute top-1 h-3 bg-brand-red"
             style={{ left: `${sLeft}%`, width: `${sWidth}%` }}
             title="Ticket sales"
           />
         )}
         <div
-          className="absolute bottom-1 h-3 rounded-full bg-white"
+          className="absolute bottom-1 h-3 bg-white"
           style={{ left: `${eLeft}%`, width: `${eWidth}%` }}
           title="Event"
         />
@@ -45,7 +45,7 @@ export const SalesTimeline: React.FC<{ form: CreateEventFormData; compact?: bool
       </div>
       <div className={`mt-3 grid gap-3 text-xs ${compact ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         <div className="flex items-start gap-2">
-          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-red" />
+          <span className="mt-1 h-2 w-2 shrink-0 bg-brand-red" />
           <div>
             <p className="font-medium text-white">Ticket sales</p>
             <p className="text-neutral-400">
@@ -60,7 +60,7 @@ export const SalesTimeline: React.FC<{ form: CreateEventFormData; compact?: bool
           </div>
         </div>
         <div className="flex items-start gap-2">
-          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-white" />
+          <span className="mt-1 h-2 w-2 shrink-0 bg-white" />
           <div>
             <p className="font-medium text-white">The event</p>
             <p className="text-neutral-400">

@@ -84,7 +84,7 @@ export const DoorStaffStep: React.FC<Props> = ({ form, update }) => {
                 title="New PIN"
                 aria-label="Generate a new PIN"
                 onClick={() => setPin(generateAccessPin())}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-neutral-500 hover:text-white cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-neutral-500 hover:text-white cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
@@ -93,26 +93,26 @@ export const DoorStaffStep: React.FC<Props> = ({ form, update }) => {
           <button
             type="button"
             onClick={add}
-            className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white px-4 text-sm font-medium text-black hover:bg-neutral-200 cursor-pointer"
+            className="inline-flex h-[42px] items-center justify-center gap-1.5 bg-white px-4 text-sm font-medium text-black hover:bg-neutral-200 cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Add
           </button>
         </div>
-        {error && <p role="alert" className="-mt-2 text-xs text-rose-400">{error}</p>}
+        {error && <p role="alert" className="-mt-2 text-xs text-[#ff4d55]">{error}</p>}
         <p className="text-xs text-neutral-500">
           Use an email that isn&apos;t already an attendee or organizer account. You&apos;ll see every PIN once more after
           publishing so you can share it.
         </p>
 
         {staff.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-800 px-4 py-8 text-center text-xs text-neutral-500">
+          <div className="border border-dashed border-neutral-800 px-4 py-8 text-center text-xs text-neutral-500">
             No door staff yet. You can skip this and add them later.
           </div>
         ) : (
-          <ul className="divide-y divide-neutral-900 rounded-xl border border-neutral-800">
+          <ul className="divide-y divide-neutral-900 border border-neutral-800">
             {staff.map((c) => (
               <li key={c.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-neutral-400">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-neutral-900 text-neutral-400">
                   <UserRound className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -122,7 +122,7 @@ export const DoorStaffStep: React.FC<Props> = ({ form, update }) => {
                     {c.accessPin ? <span className="font-mono tracking-[0.2em] text-neutral-300">{c.accessPin}</span> : <span className="text-amber-300">Needs a new PIN</span>}
                   </p>
                 </div>
-                <button type="button" title="New PIN" aria-label={`New PIN for ${c.username}`} onClick={() => regenerate(c.id)} className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-900 hover:text-white cursor-pointer">
+                <button type="button" title="New PIN" aria-label={`New PIN for ${c.username}`} onClick={() => regenerate(c.id)} className="p-2 text-neutral-500 hover:bg-neutral-900 hover:text-white cursor-pointer">
                   <RefreshCw className="h-4 w-4" />
                 </button>
                 <button
@@ -130,7 +130,7 @@ export const DoorStaffStep: React.FC<Props> = ({ form, update }) => {
                   title="Remove"
                   aria-label={`Remove ${c.username}`}
                   onClick={() => update({ collaborators: staff.filter((x) => x.id !== c.id) })}
-                  className="rounded-lg p-2 text-neutral-500 hover:bg-rose-500/10 hover:text-rose-300 cursor-pointer"
+                  className="p-2 text-neutral-500 hover:bg-[#E8202A]/10 hover:text-[#ff4d55] cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

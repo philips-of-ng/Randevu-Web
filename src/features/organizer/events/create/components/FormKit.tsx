@@ -3,9 +3,9 @@ import { AlertCircle, Calendar, Clock } from "lucide-react";
 
 export function inputClass(error?: string, extra = "") {
   return [
-    "w-full rounded-xl border bg-neutral-950/70 px-3.5 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors",
+    "w-full border bg-neutral-950/70 px-3.5 py-2.5 text-sm text-white placeholder-neutral-600 outline-none transition-colors",
     "focus:border-neutral-400 focus:ring-4 focus:ring-white/5 disabled:opacity-50 [color-scheme:dark]",
-    error ? "border-rose-500/70" : "border-neutral-800 hover:border-neutral-700",
+    error ? "border-[#E8202A]/70" : "border-neutral-800 hover:border-neutral-700",
     extra,
   ].join(" ");
 }
@@ -24,11 +24,11 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-neutral-800/80 bg-neutral-900/30 p-5 sm:p-6">
+    <section className="border border-neutral-800/80 bg-neutral-900/30 p-5 sm:p-6">
       <header className="mb-5 flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           {icon && (
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-800 bg-neutral-950 text-neutral-300">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-neutral-800 bg-neutral-950 text-neutral-300">
               {icon}
             </span>
           )}
@@ -47,7 +47,7 @@ export function Section({
 export function FieldError({ message, id }: { message?: string; id?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs text-rose-400">
+    <p id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs text-[#ff4d55]">
       <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
       <span>{message}</span>
     </p>
@@ -129,7 +129,7 @@ export function ChoiceCards<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`group relative flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
+            className={`group relative flex items-start gap-3 border p-3.5 text-left transition-all cursor-pointer ${
               active
                 ? "border-white/80 bg-white/[0.06] ring-1 ring-white/30"
                 : "border-neutral-800 bg-neutral-950/50 hover:border-neutral-600"
@@ -168,7 +168,7 @@ export function Segmented<T extends string>({
   ariaLabel: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="inline-flex rounded-xl border border-neutral-800 bg-neutral-950 p-1">
+    <div role="radiogroup" aria-label={ariaLabel} className="inline-flex border border-neutral-800 bg-neutral-950 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -176,7 +176,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+          className={` px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
             o.value === value ? "bg-white text-black shadow" : "text-neutral-400 hover:text-white"
           }`}
         >
@@ -213,9 +213,9 @@ export function Toggle({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer ${checked ? "bg-brand-red" : "bg-neutral-700"}`}
+        className={`relative h-6 w-11 shrink-0 transition-colors cursor-pointer ${checked ? "bg-brand-red" : "bg-neutral-700"}`}
       >
-        <span className={`absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
+        <span className={`absolute left-1 top-1 h-4 w-4 bg-white shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
       </button>
     </div>
   );

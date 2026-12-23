@@ -5,7 +5,7 @@ import { ArrowRight, Camera, Check, LogOut, Pencil, X } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import { apiClient } from "../../../lib/api-client";
 import { prepareAvatar } from "../../../lib/image";
-import { Avatar } from "../components/AttendeeLayout";
+import Avatar from "@/components/ui/Avatar";
 import { isTicketPast, useMyTickets } from "../hooks/useMyTickets";
 
 type Field = "fullName" | "phoneNumber";

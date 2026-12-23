@@ -2,13 +2,9 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Wallet,
   ExternalLink,
   CheckCircle2,
   AlertCircle,
-  ArrowUpRight,
-  Clock,
-  Percent,
   RefreshCw,
   Unlink,
   LayoutDashboard,
@@ -19,6 +15,7 @@ import { useAuth } from "@/context/AuthContext";
 interface PayoutTransaction {
   id: string;
   eventTitle: string;
+  buyerName?: string | null;
   grossAmount: number;
   platformFee: number;
   netAmount: number;
@@ -69,7 +66,6 @@ export const PayoutsPage: React.FC = () => {
   const [summary, setSummary] = useState<PayoutSummary>(DEFAULT_SUMMARY);
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
-  const [openingDashboard, setOpeningDashboard] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
@@ -153,26 +149,6 @@ export const PayoutsPage: React.FC = () => {
     }
   }, []);
 
-  const handleOpenStripeDashboard = async () => {
-    try {
-      setOpeningDashboard(true);
-      setBanner(null);
-      const res = await apiClient.post("/organizer/stripe/dashboard-link");
-      const url = res.data?.url || res.data?.data?.url;
-      if (!url) {
-        throw new Error("No Stripe dashboard link returned by server.");
-      }
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (err) {
-      setBanner({
-        type: "error",
-        message: getErrorMessage(err, "Could not open Stripe Express dashboard."),
-      });
-    } finally {
-      setOpeningDashboard(false);
-    }
-  };
-
   // Guards against StrictMode's double effect run requesting two Stripe links.
   const refreshHandledRef = useRef(false);
 
@@ -248,283 +224,212 @@ export const PayoutsPage: React.FC = () => {
   const isFullyReady =
     summary.stripeConnected && summary.chargesEnabled && summary.payoutsEnabled;
 
+  const labelCls = "text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500";
+  const accountState = isFullyReady
+    ? { label: "Connected", cls: "bg-emerald-400 text-black" }
+    : summary.stripeAccountId
+      ? { label: "Verification pending", cls: "bg-amber-300 text-black" }
+      : { label: "Not set up", cls: "border border-white/20 text-neutral-300" };
+
+  const stats = [
+    {
+      k: "Your earnings",
+      v: formatMoney(summary.totalNetEarnings),
+      sub: `${summary.organizerSharePercent}% of ${formatMoney(summary.totalGrossSales)} in sales`,
+    },
+    { k: "Available", v: formatMoney(summary.availableBalance), sub: "Stripe pays this out on its schedule" },
+    { k: "Pending", v: formatMoney(summary.pendingBalance), sub: "Still inside Stripe's standard hold" },
+    {
+      k: "Split",
+      v: `${summary.organizerSharePercent} / ${summary.platformFeePercent}`,
+      sub: `You keep ${summary.organizerSharePercent}%. Buyers pay the ticket price only.`,
+    },
+  ];
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
-      className="space-y-8 pb-10"
+      className="mx-auto max-w-6xl space-y-10 pb-10"
     >
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-normal tracking-tight text-white sm:text-3xl">
-            Payouts &amp; Stripe
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-neutral-400">
-            Set up Stripe Connect to receive your{" "}
-            <span className="font-semibold text-white">
-              {summary.organizerSharePercent}%
-            </span>{" "}
-            organizer ticket share automatically on each sale.
-          </p>
+          <p className={labelCls}>Money</p>
+          <h1 className="mt-2 font-serif text-4xl leading-none text-white sm:text-5xl">Payouts</h1>
         </div>
-
         <button
           type="button"
           onClick={fetchSummary}
           disabled={loading}
-          className="inline-flex items-center gap-2 self-start rounded-full border border-neutral-800 bg-neutral-900/80 px-4 py-2 text-xs font-medium text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-2 self-start border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40 disabled:opacity-50 sm:self-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Refresh</span>
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          Refresh
         </button>
       </div>
 
-      {/* Status Alert Banner */}
       {banner && (
         <div
-          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-medium ${
+          role="status"
+          className={`flex items-center gap-3 border px-4 py-3 text-[13px] ${
             banner.type === "success"
-              ? "border-emerald-500/30 bg-emerald-950/40 text-emerald-300"
-              : "border-rose-500/30 bg-rose-950/40 text-rose-300"
+              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+              : "border-[#E8202A]/40 bg-[#E8202A]/10 text-[#ff4d55]"
           }`}
         >
           {banner.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
           ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
           )}
           <span>{banner.message}</span>
         </div>
       )}
 
-      {/* Stripe Connection Card */}
-      <section className="rounded-3xl border border-neutral-800/90 bg-neutral-950/90 p-6 sm:p-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <div
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${
+      {/* Stripe account */}
+      <section
+        className={`flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8 ${
+          isFullyReady ? "border border-white/10" : "bg-[#f4efe6] text-black"
+        }`}
+      >
+        <div className="max-w-xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className={`font-serif text-3xl leading-none ${isFullyReady ? "text-white" : "text-black"}`}>
+              Stripe account
+            </h2>
+            <span className={`px-2 py-1 text-[10px] font-bold uppercase tracking-[0.15em] ${accountState.cls}`}>
+              {loading && !summary.stripeAccountId ? "Checking" : accountState.label}
+            </span>
+          </div>
+          <p className={`mt-3 text-[14px] leading-relaxed ${isFullyReady ? "text-neutral-400" : "text-black/70"}`}>
+            {isFullyReady
+              ? `Paid ticket sales settle straight to your Stripe account${
+                  summary.stripeAccountId ? ` (${summary.stripeAccountId})` : ""
+                }, with your ${summary.organizerSharePercent}% split out on every order.`
+              : summary.stripeAccountId
+                ? `Account ${summary.stripeAccountId} is linked, but Stripe still needs a few details before it can pay you.`
+                : "Connect Stripe to sell paid tickets. Free events work without it."}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {summary.stripeAccountId && (
+            <a
+              href="https://connect.stripe.com/express_login"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex items-center gap-2 px-4 py-3 text-[13px] font-bold transition-colors ${
                 isFullyReady
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-400"
+                  ? "border border-white/15 text-white hover:border-white/40"
+                  : "border border-black/20 text-black hover:border-black/50"
               }`}
             >
-              <Wallet className="h-5 w-5" />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-base font-semibold text-white">
-                  Stripe Payout Account
-                </h2>
-                {isFullyReady ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Connected &amp; Ready
-                  </span>
-                ) : summary.stripeAccountId ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
-                    Verification Pending
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
-                    Action Required
-                  </span>
-                )}
-              </div>
-
-              <p className="text-xs leading-relaxed text-neutral-400 max-w-xl">
-                {isFullyReady
-                  ? `Connected to Stripe${
-                      summary.stripeAccountId ? ` (${summary.stripeAccountId})` : ""
-                    }. Your ${summary.organizerSharePercent}% net share splits automatically on every ticket checkout.`
-                  : summary.stripeAccountId
-                  ? `Account ${summary.stripeAccountId} is linked, but Stripe still needs onboarding details or payout verification before live splits can run.`
-                  : `Complete Stripe Connect onboarding so attendees can buy paid tickets and your ${summary.organizerSharePercent}% share settles straight to your Stripe account.`}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            {summary.stripeAccountId && (
-              <button
-                type="button"
-                onClick={handleOpenStripeDashboard}
-                disabled={openingDashboard}
-                className="inline-flex items-center gap-2 rounded-full border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-semibold text-white hover:border-neutral-600 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                <span>
-                  {openingDashboard ? "Opening..." : "Stripe Dashboard"}
-                </span>
-              </button>
-            )}
-
-            {summary.stripeConnected ? (
-              <button
-                type="button"
-                onClick={handleDisconnectStripe}
-                disabled={disconnecting}
-                className="inline-flex items-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2.5 text-xs font-semibold text-neutral-300 hover:border-rose-500/40 hover:text-rose-300 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Unlink className="h-3.5 w-3.5" />
-                <span>{disconnecting ? "Disconnecting..." : "Disconnect"}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleConnectStripe}
-                disabled={connecting}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-rose-500 to-amber-500 px-5 py-3 text-xs font-semibold text-white shadow-[0_0_24px_rgba(239,68,68,0.35)] hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-50"
-              >
-                <span>
-                  {connecting
-                    ? "Opening Stripe..."
-                    : summary.stripeAccountId
-                    ? "Resume Stripe Onboarding"
-                    : "Set Up Stripe Payouts"}
-                </span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Metrics Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-3xl border border-neutral-800/90 bg-neutral-950/90 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-400">
-            <span>Net Earnings ({summary.organizerSharePercent}%)</span>
-            <ArrowUpRight className="h-4 w-4 text-emerald-400" />
-          </div>
-          <p className="mt-3 text-2xl font-semibold text-white">
-            {formatMoney(summary.totalNetEarnings)}
-          </p>
-          <p className="mt-1 text-[11px] text-emerald-400">
-            Your real-time organizer share
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-neutral-800/90 bg-neutral-950/90 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-400">
-            <span>Available Balance</span>
-            <Wallet className="h-4 w-4 text-amber-400" />
-          </div>
-          <p className="mt-3 text-2xl font-semibold text-white">
-            {formatMoney(summary.availableBalance)}
-          </p>
-          <p className="mt-1 text-[11px] text-neutral-500">
-            Paid out automatically by Stripe
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-neutral-800/90 bg-neutral-950/90 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-400">
-            <span>Pending Settlement</span>
-            <Clock className="h-4 w-4 text-neutral-400" />
-          </div>
-          <p className="mt-3 text-2xl font-semibold text-white">
-            {formatMoney(summary.pendingBalance)}
-          </p>
-          <p className="mt-1 text-[11px] text-neutral-500">
-            Clearing standard Stripe hold
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-neutral-800/90 bg-neutral-950/90 p-5">
-          <div className="flex items-center justify-between text-xs text-neutral-400">
-            <span>Revenue Split</span>
-            <Percent className="h-4 w-4 text-amber-400" />
-          </div>
-          <p className="mt-3 text-2xl font-semibold text-white">
-            {summary.organizerSharePercent}% / {summary.platformFeePercent}%
-          </p>
-          <p className="mt-1 text-[11px] text-neutral-500">
-            You keep {summary.organizerSharePercent}% · Randevu fee{" "}
-            {summary.platformFeePercent}%
-          </p>
-        </div>
-      </section>
-
-      {/* Settlement Ledger */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-serif text-lg font-normal text-white">
-            Settlement Ledger
-          </h2>
-          <span className="text-xs text-neutral-500">
-            Gross Sales: {formatMoney(summary.totalGrossSales)}
-          </span>
-        </div>
-
-        <div className="overflow-hidden rounded-3xl border border-neutral-800/90 bg-neutral-950/90">
-          {summary.transactions.length === 0 ? (
-            <div className="px-6 py-12 text-center">
-              <p className="text-sm font-medium text-neutral-300">
-                No payouts recorded yet
-              </p>
-              <p className="mt-1 text-xs text-neutral-500">
-                Once attendees purchase tickets to your events, your{" "}
-                {summary.organizerSharePercent}% net settlements will appear here.
-              </p>
-            </div>
+              <LayoutDashboard className="h-4 w-4" />
+              Stripe dashboard
+            </a>
+          )}
+          {summary.stripeConnected ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("Disconnect Stripe? You won't be able to sell paid tickets until you reconnect.")) {
+                  handleDisconnectStripe();
+                }
+              }}
+              disabled={disconnecting}
+              className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-neutral-300 transition-colors hover:border-[#E8202A] hover:text-[#ff4d55] disabled:opacity-50"
+            >
+              <Unlink className="h-4 w-4" />
+              {disconnecting ? "Disconnecting…" : "Disconnect"}
+            </button>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-neutral-800/80 text-neutral-400">
-                  <tr>
-                    <th className="px-5 py-3.5 font-medium">Event</th>
-                    <th className="px-5 py-3.5 font-medium">Gross</th>
-                    <th className="px-5 py-3.5 font-medium">
-                      Platform Fee ({summary.platformFeePercent}%)
-                    </th>
-                    <th className="px-5 py-3.5 font-medium">
-                      Net Payout ({summary.organizerSharePercent}%)
-                    </th>
-                    <th className="px-5 py-3.5 font-medium">Status</th>
-                    <th className="px-5 py-3.5 font-medium">Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-800/60 text-neutral-200">
-                  {summary.transactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-neutral-900/40">
-                      <td className="px-5 py-4 font-medium text-white">
-                        {tx.eventTitle}
-                      </td>
-                      <td className="px-5 py-4 text-neutral-300">
-                        {formatMoney(tx.grossAmount)}
-                      </td>
-                      <td className="px-5 py-4 text-neutral-400">
-                        -{formatMoney(tx.platformFee)}
-                      </td>
-                      <td className="px-5 py-4 font-semibold text-emerald-400">
-                        {formatMoney(tx.netAmount)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            tx.status === "PAID"
-                              ? "bg-emerald-500/10 text-emerald-400"
-                              : tx.status === "PROCESSING"
-                              ? "bg-amber-500/10 text-amber-400"
-                              : "bg-neutral-800 text-neutral-300"
-                          }`}
-                        >
-                          {tx.status}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-neutral-400">
-                        {new Date(tx.createdAt).toLocaleDateString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <button
+              type="button"
+              onClick={handleConnectStripe}
+              disabled={connecting}
+              className="inline-flex items-center gap-2 bg-[#E8202A] px-5 py-3 text-[13px] font-bold text-white transition-colors hover:bg-[#ff2f39] disabled:opacity-60"
+            >
+              {connecting
+                ? "Opening Stripe…"
+                : summary.stripeAccountId
+                  ? "Finish Stripe setup"
+                  : "Connect Stripe"}
+              <ExternalLink className="h-4 w-4" />
+            </button>
           )}
         </div>
+      </section>
+
+      {/* Numbers */}
+      <section className="grid grid-cols-2 gap-px border border-white/10 bg-white/10 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.k} className="bg-[#0b0b0c] p-5">
+            <p className={labelCls}>{s.k}</p>
+            <p className="mt-3 font-serif text-3xl leading-none tabular-nums text-white sm:text-4xl">
+              {loading ? <span className="text-neutral-700">—</span> : s.v}
+            </p>
+            <p className="mt-3 text-[12px] leading-snug text-neutral-500">{s.sub}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Ledger */}
+      <section>
+        <div className="mb-4">
+          <p className={labelCls}>Ledger</p>
+          <h2 className="mt-1 font-serif text-3xl leading-none text-white">Paid orders</h2>
+        </div>
+
+        {summary.transactions.length === 0 ? (
+          <p className="border border-dashed border-white/10 px-6 py-12 text-center text-[13px] text-neutral-500">
+            {loading
+              ? "Loading…"
+              : `No paid orders yet. Each sale shows up here with your ${summary.organizerSharePercent}% share.`}
+          </p>
+        ) : (
+          <div className="overflow-x-auto border border-white/10">
+            <table className="w-full min-w-[720px] text-left">
+              <thead>
+                <tr className="border-b border-white/10">
+                  {["Event", "Buyer", "Gross", `Fee ${summary.platformFeePercent}%`, "You get", "Date"].map((h, i) => (
+                    <th key={h} className={`px-5 py-3 ${labelCls} ${i >= 2 && i <= 4 ? "text-right" : ""}`}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {summary.transactions.map((tx) => (
+                  <tr key={tx.id} className="transition-colors hover:bg-white/[0.02]">
+                    <td className="max-w-[240px] truncate px-5 py-3.5 text-[14px] font-semibold text-white">
+                      {tx.eventTitle}
+                    </td>
+                    <td className="max-w-[200px] truncate px-5 py-3.5 text-[13px] text-neutral-400">
+                      {tx.buyerName || "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-right text-[13px] tabular-nums text-neutral-300">
+                      {formatMoney(Number(tx.grossAmount) || 0)}
+                    </td>
+                    <td className="px-5 py-3.5 text-right text-[13px] tabular-nums text-neutral-500">
+                      −{formatMoney(Number(tx.platformFee) || 0)}
+                    </td>
+                    <td className="px-5 py-3.5 text-right text-[14px] font-semibold tabular-nums text-white">
+                      {formatMoney(Number(tx.netAmount) || 0)}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-[13px] text-neutral-400">
+                      {new Date(tx.createdAt).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </motion.div>
   );

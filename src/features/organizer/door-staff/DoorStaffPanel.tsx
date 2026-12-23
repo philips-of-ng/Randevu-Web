@@ -152,17 +152,19 @@ export const DoorStaffPanel: React.FC<Props> = ({
     setTimeout(() => setCopiedKey((k) => (k === entry.email ? null : k)), 2000);
   };
 
+  const labelCls = "text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500";
+  const ghostBtn =
+    "inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-[13px] font-bold text-white transition-colors hover:border-white/40 disabled:opacity-50";
+
   return (
-    <div className="rounded-3xl border border-neutral-800/80 bg-neutral-900/40 p-6 backdrop-blur-md space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <section>
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 font-serif text-lg font-normal tracking-tight text-white">
-            <Users className="h-4 w-4 text-amber-400" /> Door Staff
-          </h2>
-          <p className="mt-1 max-w-xl text-xs text-neutral-400">
-            Staff open the door link and sign in with their own 6-digit PIN to
-            scan tickets for this event only. No email is sent: share the link
-            and PIN with them yourself.
+          <p className={labelCls}>At the door</p>
+          <h2 className="mt-1 font-serif text-3xl leading-none text-white">Door staff</h2>
+          <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-neutral-400">
+            Staff open the door link and sign in with their own 6-digit PIN to scan tickets for
+            this event only. Nothing is emailed: send them the link and PIN yourself.
           </p>
         </div>
         {!disabled && !showForm && (
@@ -172,183 +174,187 @@ export const DoorStaffPanel: React.FC<Props> = ({
               setShowForm(true);
               setFormError(null);
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
+            className={`${ghostBtn} shrink-0`}
           >
-            <Plus className="h-3.5 w-3.5" /> Add Staff
+            <Plus className="h-4 w-4" /> Add staff
           </button>
         )}
       </div>
 
-      {disabled && (
-        <p className="rounded-2xl border border-neutral-800 bg-neutral-950/60 px-4 py-3 text-xs text-neutral-400">
-          This event was cancelled, so its tickets can't be checked in.
-        </p>
-      )}
+      <div className="space-y-3">
+        {disabled && (
+          <p className="border border-white/10 px-4 py-3 text-[13px] text-neutral-400">
+            This event was cancelled, so its tickets can't be checked in.
+          </p>
+        )}
 
-      {/* PINs to share now: they can't be shown again later */}
-      {reveals.length > 0 && (
-        <div className="space-y-2">
-          {reveals.map((entry) => (
-            <div
-              key={entry.email}
-              className="flex flex-col gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-semibold text-emerald-300">
-                  Share now: this PIN won&apos;t be shown again
-                </p>
-                <p className="truncate text-xs text-neutral-300">{entry.email}</p>
-                <p className="font-mono text-lg font-bold tracking-[0.3em] text-white">{entry.pin}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => copyDetails(entry)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-200 hover:text-white cursor-pointer"
-                >
-                  {copiedKey === entry.email ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>{copiedKey === entry.email ? "Copied" : "Copy link + PIN"}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="Dismiss"
-                  onClick={() => setReveals((prev) => prev.filter((r) => r.email !== entry.email))}
-                  className="rounded-full p-2 text-neutral-500 hover:bg-neutral-800 hover:text-white cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
+        {/* PINs to share now: they can't be shown again later */}
+        {reveals.map((entry) => (
+          <div
+            key={entry.email}
+            className="flex flex-col gap-4 bg-[#f4efe6] p-5 text-black sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E8202A]">
+                Share now · shown once
+              </p>
+              <p className="mt-1 truncate text-[13px] font-semibold text-black/70">{entry.email}</p>
+              <p className="mt-1 font-mono text-3xl font-bold tracking-[0.3em]">{entry.pin}</p>
             </div>
-          ))}
-        </div>
-      )}
-
-      {showForm && (
-        <form
-          onSubmit={handleAdd}
-          className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-4"
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (formError) setFormError(null);
-              }}
-              placeholder="Staff member's email"
-              autoFocus
-              className="w-full rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2.5 text-xs text-white outline-none focus:border-neutral-600"
-            />
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={pin}
-                  onChange={(e) => {
-                    setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
-                    if (formError) setFormError(null);
-                  }}
-                  aria-label="6-digit PIN"
-                  className="w-32 rounded-full border border-neutral-800 bg-neutral-900 py-2.5 pl-8 pr-3 font-mono text-xs font-bold tracking-[0.2em] text-white outline-none focus:border-neutral-600"
-                />
-              </div>
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={() => setPin(generateAccessPin())}
-                title="Generate a new PIN"
-                className="rounded-full border border-neutral-800 p-2.5 text-neutral-400 hover:text-white cursor-pointer"
+                onClick={() => copyDetails(entry)}
+                className="inline-flex items-center gap-2 bg-black px-4 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-[#E8202A]"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                {copiedKey === entry.email ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                {copiedKey === entry.email ? "Copied" : "Copy link + PIN"}
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setReveals((prev) => prev.filter((r) => r.email !== entry.email))}
+                className="p-2 text-black/50 hover:text-black"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-neutral-500">
-            Use an email that isn&apos;t already an attendee or organizer account.
-            Each staff member needs a different PIN.
-          </p>
-          {formError && <p className="text-xs font-medium text-rose-400">{formError}</p>}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-black hover:bg-neutral-200 disabled:opacity-50 cursor-pointer"
-            >
-              {saving ? "Saving..." : "Add Staff"}
-            </button>
-          </div>
-        </form>
-      )}
+        ))}
 
-      {error && <p className="text-xs font-medium text-rose-400">{error}</p>}
-
-      {loading ? (
-        <p className="text-xs text-neutral-500">Loading door staff...</p>
-      ) : staff.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-neutral-800 p-4 text-center text-xs text-neutral-500">
-          No door staff yet. You can always scan tickets yourself from the scanner.
-        </p>
-      ) : (
-        <div className="divide-y divide-neutral-800/60 rounded-2xl border border-neutral-800">
-          {staff.map((member) => (
-            <div
-              key={member.id}
-              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-white">{member.email}</p>
-                {member.fullName && member.fullName !== member.email && (
-                  <p className="truncate text-[11px] text-neutral-500">{member.fullName}</p>
-                )}
+        {showForm && (
+          <form onSubmit={handleAdd} className="space-y-4 border border-white/10 p-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+              <label className="block">
+                <span className={labelCls}>Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
+                  placeholder="staff@example.com"
+                  autoFocus
+                  className="mt-2 w-full border border-white/10 bg-white/[0.03] px-3.5 py-3 text-[14px] text-white outline-none placeholder:text-neutral-600 focus:border-white/40"
+                />
+              </label>
+              <div>
+                <span className={labelCls}>PIN</span>
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="relative">
+                    <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={pin}
+                      onChange={(e) => {
+                        setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
+                        if (formError) setFormError(null);
+                      }}
+                      aria-label="6-digit PIN"
+                      className="w-36 border border-white/10 bg-white/[0.03] py-3 pl-9 pr-3 font-mono text-[14px] font-bold tracking-[0.25em] text-white outline-none focus:border-white/40"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPin(generateAccessPin())}
+                    title="Generate a new PIN"
+                    aria-label="Generate a new PIN"
+                    className="border border-white/10 p-3 text-neutral-400 hover:border-white/40 hover:text-white"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {!disabled && (
+            </div>
+            <p className="text-[12px] text-neutral-500">
+              Use an email that isn&apos;t already an attendee or organizer account. Each staff
+              member needs a different PIN.
+            </p>
+            {formError && <p className="text-[13px] font-medium text-[#ff4d55]">{formError}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="px-4 py-2.5 text-[13px] font-bold text-neutral-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="bg-[#E8202A] px-5 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-[#ff2f39] disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Add staff"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {error && <p className="text-[13px] font-medium text-[#ff4d55]">{error}</p>}
+
+        {loading ? (
+          <div className="h-14 animate-pulse border border-white/10 bg-white/[0.02]" />
+        ) : staff.length === 0 ? (
+          <p className="border border-dashed border-white/10 px-5 py-8 text-center text-[13px] text-neutral-500">
+            No door staff yet. You can always scan tickets yourself from the scanner.
+          </p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06] border border-white/10">
+            {staff.map((member) => (
+              <li
+                key={member.id}
+                className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Users className="h-4 w-4 shrink-0 text-neutral-500" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-white">{member.email}</p>
+                    {member.fullName && member.fullName !== member.email && (
+                      <p className="truncate text-[12px] text-neutral-500">{member.fullName}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {!disabled && (
+                    <button
+                      type="button"
+                      disabled={busyId === member.userId}
+                      onClick={() => handleResetPin(member)}
+                      className="px-3 py-2 text-[12px] font-bold text-neutral-300 hover:text-white disabled:opacity-50"
+                    >
+                      Reset PIN
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={busyId === member.userId}
-                    onClick={() => handleResetPin(member)}
-                    className="rounded-full border border-neutral-800 px-3 py-1.5 text-[11px] font-semibold text-neutral-300 hover:text-white disabled:opacity-50 cursor-pointer"
+                    onClick={() => handleRemove(member)}
+                    aria-label={`Remove ${member.email}`}
+                    className="p-2 text-neutral-500 hover:text-[#ff4d55] disabled:opacity-50"
                   >
-                    Reset PIN
+                    <Trash2 className="h-4 w-4" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  disabled={busyId === member.userId}
-                  onClick={() => handleRemove(member)}
-                  aria-label={`Remove ${member.email}`}
-                  className="rounded-full p-2 text-neutral-500 hover:bg-rose-950/40 hover:text-rose-400 disabled:opacity-50 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      <p className="flex items-start gap-2 text-[11px] text-neutral-500">
-        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500/80" />
-        <span>
-          5 wrong PINs from one network lock door sign-in for this event for 15
-          minutes. Staff on the same venue Wi-Fi share that limit, so make sure
-          they have the right PIN before the doors open.
-        </span>
-      </p>
-    </div>
+        <p className="flex items-start gap-2 pt-1 text-[12px] leading-relaxed text-neutral-500">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-neutral-600" />
+          <span>
+            5 wrong PINs from one network lock door sign-in for this event for 15 minutes. Staff on
+            the same venue Wi-Fi share that limit, so check they have the right PIN before doors open.
+          </span>
+        </p>
+      </div>
+    </section>
   );
 };
 

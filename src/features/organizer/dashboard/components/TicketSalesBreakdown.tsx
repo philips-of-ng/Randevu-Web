@@ -1,6 +1,4 @@
 import React, { useMemo } from "react";
-import { Star } from "lucide-react";
-import { motion } from "framer-motion";
 
 export interface TierSaleItem {
   id?: string;
@@ -14,85 +12,67 @@ interface TicketSalesBreakdownProps {
   isLoading?: boolean;
 }
 
-const TIER_STYLES = [
-  "text-neutral-400 border-neutral-700 shadow-neutral-700/20",
-  "text-sky-400 border-sky-500/50 shadow-sky-500/20",
-  "text-amber-400 border-amber-500/50 shadow-amber-500/20",
-  "text-purple-400 border-purple-500/50 shadow-purple-500/20",
-  "text-rose-400 border-rose-500/50 shadow-rose-500/20",
-  "text-emerald-400 border-emerald-500/50 shadow-emerald-500/20",
-];
-
+/** Sales per ticket tier, as bars relative to the best-selling tier. */
 export const TicketSalesBreakdown: React.FC<TicketSalesBreakdownProps> = ({
   tiers,
   isLoading = false,
 }) => {
-  const totalDistributed = useMemo(
-    () => tiers.reduce((sum, item) => sum + (Number(item.sold) || 0), 0),
-    [tiers],
-  );
+  const sorted = useMemo(() => [...tiers].sort((a, b) => b.sold - a.sold), [tiers]);
+  const total = useMemo(() => tiers.reduce((sum, t) => sum + (Number(t.sold) || 0), 0), [tiers]);
+  const max = sorted[0]?.sold || 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: 0.15 }}
-      className="h-full rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-5 sm:p-6 shadow-xl backdrop-blur-md flex flex-col justify-between"
-    >
-      <div>
-        <h3 className="mb-5 font-serif text-base font-normal tracking-tight text-white">
-          Tickets sales
-        </h3>
-
-        {isLoading ? (
-          <div className="py-10 text-center text-xs text-neutral-400">
-            Loading tier breakdown...
-          </div>
-        ) : tiers.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-800 bg-neutral-950/40 p-6 text-center text-xs text-neutral-500">
-            No ticket tier sales recorded yet.
-          </div>
-        ) : (
-          <div className="space-y-3.5">
-            {tiers.map((item, idx) => {
-              const colorClass = TIER_STYLES[idx % TIER_STYLES.length];
-              return (
-                <motion.div
-                  key={item.id || `${item.tier}-${idx}`}
-                  initial={{ opacity: 0, x: 10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.25, delay: 0.1 + idx * 0.04 }}
-                  whileHover={{ x: 3 }}
-                  className="flex items-center justify-between py-1 border-b border-neutral-900/60 pb-2.5 last:border-b-0"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border shadow-sm ${colorClass}`}
-                    >
-                      <Star className="h-3 w-3 fill-current" />
-                    </div>
-                    <span className="text-xs font-semibold text-neutral-200 truncate">
-                      {item.tier}
-                    </span>
-                  </div>
-                  <span className="font-sans text-xs font-semibold tabular-nums text-white shrink-0 pl-2">
-                    {item.sold.toLocaleString()} sold
-                  </span>
-                </motion.div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6 rounded-xl border border-neutral-800/80 bg-neutral-950/60 p-3.5 text-center">
-        <span className="text-[11px] text-neutral-400">
-          Total volume distributed:
+    <section className="border border-white/10">
+      <header className="flex items-baseline justify-between border-b border-white/10 px-5 py-4">
+        <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-400">
+          By ticket type
+        </h2>
+        <span className="text-[12px] font-semibold tabular-nums text-neutral-500">
+          {isLoading ? "" : `${total.toLocaleString()} sold`}
         </span>
-        <p className="mt-0.5 font-sans text-lg font-semibold tabular-nums text-white">
-          {isLoading ? "—" : `${totalDistributed.toLocaleString()} Passes`}
+      </header>
+
+      {isLoading ? (
+        <div className="space-y-5 p-5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2">
+              <div className="h-3 w-1/2 animate-pulse bg-white/[0.06]" />
+              <div className="h-[3px] w-full bg-white/[0.06]" />
+            </div>
+          ))}
+        </div>
+      ) : sorted.length === 0 ? (
+        <p className="px-5 py-10 text-center text-[13px] text-neutral-500">
+          No tickets sold in this period.
         </p>
-      </div>
-    </motion.div>
+      ) : (
+        <ul className="divide-y divide-white/[0.06]">
+          {sorted.map((item, idx) => {
+            const pct = max > 0 ? (item.sold / max) * 100 : 0;
+            return (
+              <li key={item.id || `${item.tier}-${idx}`} className="px-5 py-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-[14px] font-semibold text-white">{item.tier}</span>
+                  <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">
+                    {item.sold.toLocaleString()}
+                  </span>
+                </div>
+                <div className="mt-2.5 h-[3px] w-full bg-white/10">
+                  <div
+                    className={`h-full ${idx === 0 ? "bg-[#E8202A]" : "bg-white/40"}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                {typeof item.revenue === "number" && item.revenue > 0 && (
+                  <p className="mt-2 text-[12px] tabular-nums text-neutral-500">
+                    ${item.revenue.toLocaleString(undefined, { maximumFractionDigits: 2 })} revenue
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 };

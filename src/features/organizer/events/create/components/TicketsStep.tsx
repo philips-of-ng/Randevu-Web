@@ -166,12 +166,12 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
         icon={<Ticket className="h-4 w-4" />}
       >
         {anyPaid && !stripeReady && (
-          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
             <span className="flex items-start gap-2 text-amber-200">
               <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               Paid tickets need a connected Stripe payout account. Free tickets work without it.
             </span>
-            <Link to="/organizer/payouts" className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 text-center font-semibold text-black hover:bg-amber-300">
+            <Link to="/organizer/payouts" className="shrink-0 bg-amber-400 px-3 py-1.5 text-center font-semibold text-black hover:bg-amber-300">
               Set up payouts
             </Link>
           </div>
@@ -194,7 +194,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, height: 0 }}
-                  className={`overflow-hidden rounded-xl border bg-neutral-950/60 ${hasErr ? "border-rose-500/40" : "border-neutral-800"}`}
+                  className={`overflow-hidden border bg-neutral-950/60 ${hasErr ? "border-[#E8202A]/40" : "border-neutral-800"}`}
                 >
                   <div className="flex items-center gap-3 px-4 py-3">
                     <button
@@ -203,7 +203,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                       aria-expanded={isOpen}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-900 text-xs font-semibold text-neutral-300">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-neutral-900 text-xs font-semibold text-neutral-300">
                         {index + 1}
                       </span>
                       <span className="min-w-0">
@@ -215,7 +215,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                       </span>
                       <ChevronDown className={`ml-auto h-4 w-4 shrink-0 text-neutral-500 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                     </button>
-                    <button type="button" title="Duplicate" aria-label="Duplicate ticket type" onClick={() => duplicateTier(t)} className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-900 hover:text-white cursor-pointer">
+                    <button type="button" title="Duplicate" aria-label="Duplicate ticket type" onClick={() => duplicateTier(t)} className="p-2 text-neutral-500 hover:bg-neutral-900 hover:text-white cursor-pointer">
                       <Copy className="h-4 w-4" />
                     </button>
                     <button
@@ -224,7 +224,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                       aria-label="Delete ticket type"
                       disabled={form.tiers.length === 1}
                       onClick={() => removeTier(t.id)}
-                      className="rounded-lg p-2 text-neutral-500 hover:bg-rose-500/10 hover:text-rose-300 disabled:pointer-events-none disabled:opacity-30 cursor-pointer"
+                      className="p-2 text-neutral-500 hover:bg-[#E8202A]/10 hover:text-[#ff4d55] disabled:pointer-events-none disabled:opacity-30 cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -291,7 +291,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                       </div>
 
                       {price > 0 && (
-                        <div className="grid grid-cols-3 divide-x divide-neutral-800 rounded-xl border border-neutral-800 bg-black/30 text-xs">
+                        <div className="grid grid-cols-3 divide-x divide-neutral-800 border border-neutral-800 bg-black/30 text-xs">
                           <div className="p-3">
                             <p className="text-neutral-500">Buyer pays</p>
                             <p className="mt-0.5 font-semibold tabular-nums text-white">{money(price)}</p>
@@ -318,7 +318,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
 
                       <BenefitsEditor benefits={t.benefits} onChange={(benefits) => setTier(t.id, { benefits })} />
 
-                      <div className="rounded-xl border border-neutral-800/80 p-3.5">
+                      <div className="border border-neutral-800/80 p-3.5">
                         <Toggle
                           checked={t.customWindow}
                           onChange={(on) => enableTierWindow(t, on)}
@@ -358,7 +358,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
         <button
           type="button"
           onClick={addTier}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-700 py-3 text-sm font-medium text-neutral-300 hover:border-neutral-500 hover:text-white cursor-pointer"
+          className="flex w-full items-center justify-center gap-2 border border-dashed border-neutral-700 py-3 text-sm font-medium text-neutral-300 hover:border-neutral-500 hover:text-white cursor-pointer"
         >
           <Plus className="h-4 w-4" /> Add ticket type
         </button>
@@ -393,10 +393,10 @@ const BenefitsEditor: React.FC<{ benefits: string[]; onChange: (b: string[]) => 
       {benefits.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {benefits.map((b, i) => (
-            <span key={`${b}-${i}`} className="inline-flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900 py-1 pl-2.5 pr-1.5 text-xs text-neutral-200">
+            <span key={`${b}-${i}`} className="inline-flex items-center gap-1.5 border border-neutral-800 bg-neutral-900 py-1 pl-2.5 pr-1.5 text-xs text-neutral-200">
               <Check className="h-3 w-3 text-emerald-400" />
               {b}
-              <button type="button" aria-label={`Remove ${b}`} onClick={() => onChange(benefits.filter((_, j) => j !== i))} className="rounded-full p-0.5 text-neutral-500 hover:text-white cursor-pointer">
+              <button type="button" aria-label={`Remove ${b}`} onClick={() => onChange(benefits.filter((_, j) => j !== i))} className="p-0.5 text-neutral-500 hover:text-white cursor-pointer">
                 <X className="h-3 w-3" />
               </button>
             </span>
@@ -417,7 +417,7 @@ const BenefitsEditor: React.FC<{ benefits: string[]; onChange: (b: string[]) => 
           placeholder="e.g. Free drink, Fast-track entry"
           className={inputClass(undefined, "py-2 text-xs")}
         />
-        <button type="button" onClick={add} className="shrink-0 rounded-xl border border-neutral-700 px-3.5 text-xs font-medium text-neutral-200 hover:border-neutral-500 cursor-pointer">
+        <button type="button" onClick={add} className="shrink-0 border border-neutral-700 px-3.5 text-xs font-medium text-neutral-200 hover:border-neutral-500 cursor-pointer">
           Add
         </button>
       </div>

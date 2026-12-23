@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, Download, Check, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/context/AuthContext";
 import { apiClient } from "@/lib/api-client";
 import { AnalyticsCards, AnalyticsMetrics } from "../components/AnalyticsCards";
 import {
@@ -21,15 +22,17 @@ interface OrganizerEventSummary {
 }
 
 const RANGE_OPTIONS: { value: AnalyticsRange; label: string }[] = [
-  { value: "7d", label: "Last 7 Days" },
-  { value: "30d", label: "Last 30 Days" },
-  { value: "all", label: "All Time" },
+  { value: "7d", label: "7 days" },
+  { value: "30d", label: "30 days" },
+  { value: "all", label: "All time" },
 ];
 
 export const DashboardPage: React.FC = () => {
+  const { user } = useAuth();
+  const firstName = (user?.fullName?.trim() || user?.username || "").split(/\s+/)[0];
   const [range, setRange] = useState<AnalyticsRange>("7d");
   const [selectedEventId, setSelectedEventId] = useState<string>("all");
-  const [openDropdown, setOpenDropdown] = useState<"range" | "event" | null>(
+  const [openDropdown, setOpenDropdown] = useState<"event" | null>(
     null,
   );
 
@@ -87,8 +90,8 @@ export const DashboardPage: React.FC = () => {
             status: evt.status,
           })),
         );
-      } catch (err) {
-        console.warn("GET /organizer/events failed:", err);
+      } catch {
+        // The filter just stays at "All events".
       }
     };
 
@@ -168,7 +171,7 @@ export const DashboardPage: React.FC = () => {
                 subtitle: String(act.subtitle || ""),
                 amount:
                   typeof act.amount === "number"
-                    ? `+$${act.amount.toLocaleString()}`
+                    ? `+$${act.amount.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
                     : act.amount,
                 time: String(act.time || act.createdAt || "Just now"),
               }))
@@ -176,10 +179,6 @@ export const DashboardPage: React.FC = () => {
         );
       } catch (err: any) {
         if (cancelled) return;
-        console.error(
-          "Failed to fetch dashboard analytics:",
-          err?.response?.data || err,
-        );
         setError(
           err?.response?.data?.message ||
             "Could not load dashboard analytics from the server.",
@@ -198,12 +197,12 @@ export const DashboardPage: React.FC = () => {
   }, [range, selectedEventId]);
 
   const activeRangeLabel = useMemo(
-    () => RANGE_OPTIONS.find((opt) => opt.value === range)?.label || "Last 7 Days",
+    () => RANGE_OPTIONS.find((opt) => opt.value === range)?.label || "7 days",
     [range],
   );
 
   const activeEventLabel = useMemo(() => {
-    if (selectedEventId === "all") return "All Events";
+    if (selectedEventId === "all") return "All events";
     return (
       events.find((evt) => evt.id === selectedEventId)?.title || "Selected Event"
     );
@@ -255,155 +254,123 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
-      className="space-y-6 sm:space-y-8"
+      className="mx-auto max-w-6xl space-y-8"
     >
-      {/* Analytics Controls Header */}
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+            {greeting}{firstName ? `, ${firstName}` : ""}
+          </p>
+          <h1 className="mt-2 font-serif text-4xl leading-none text-white sm:text-5xl">
+            Overview
+          </h1>
+        </div>
+        <button
+          type="button"
+          disabled={isExporting}
+          onClick={handleDownloadReport}
+          className="inline-flex items-center gap-2 self-start border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40 disabled:opacity-50 sm:self-auto"
+        >
+          <Download className="h-4 w-4" />
+          {isExporting ? "Exporting…" : "Export CSV"}
+        </button>
+      </div>
+
       <div
         ref={dropdownRef}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+        className="flex flex-col gap-3 border-b border-white/10 sm:flex-row sm:items-end sm:justify-between"
       >
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 text-xs font-semibold text-white">
-          <span className="font-serif text-lg sm:text-xl font-normal tracking-tight text-white">
-            Analytics
-          </span>
-
-          {/* Time range selector */}
-          <div className="relative">
+        <div role="tablist" aria-label="Time range" className="flex gap-6">
+          {RANGE_OPTIONS.map((opt) => (
             <button
+              key={opt.value}
               type="button"
-              onClick={() =>
-                setOpenDropdown((prev) => (prev === "range" ? null : "range"))
-              }
-              className="flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900/60 px-3.5 py-1.5 text-xs text-neutral-300 hover:border-neutral-600 transition-colors cursor-pointer"
+              role="tab"
+              aria-selected={range === opt.value}
+              onClick={() => setRange(opt.value)}
+              className={`relative pb-3 text-[13px] font-bold transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] ${
+                range === opt.value
+                  ? "text-white after:bg-[#E8202A]"
+                  : "text-neutral-500 hover:text-neutral-200 after:bg-transparent"
+              }`}
             >
-              <span>{activeRangeLabel}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-neutral-500" />
+              {opt.label}
             </button>
+          ))}
+        </div>
 
-            <AnimatePresence>
-              {openDropdown === "range" && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  className="absolute left-0 top-full mt-2 z-40 w-40 rounded-2xl border border-neutral-800 bg-[#141416] p-1.5 shadow-2xl"
-                >
-                  {RANGE_OPTIONS.map((opt) => (
+        <div className="relative pb-3">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={openDropdown === "event"}
+            onClick={() => setOpenDropdown((prev) => (prev === "event" ? null : "event"))}
+            className="flex max-w-[260px] items-center gap-2 text-[13px] font-semibold text-neutral-300 transition-colors hover:text-white"
+          >
+            <span className="text-neutral-500">Event</span>
+            <span className="truncate text-white">{activeEventLabel}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-neutral-500" />
+          </button>
+
+          <AnimatePresence>
+            {openDropdown === "event" && (
+              <motion.ul
+                role="listbox"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                transition={{ duration: 0.15 }}
+                className="absolute right-0 top-full z-40 mt-1 max-h-72 w-72 overflow-y-auto border border-white/10 bg-[#141416] py-1 shadow-2xl"
+              >
+                {[{ id: "all", title: "All events" }, ...events].map((evt) => (
+                  <li key={evt.id}>
                     <button
-                      key={opt.value}
                       type="button"
-                      onClick={() => {
-                        setRange(opt.value);
-                        setOpenDropdown(null);
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-neutral-300 hover:bg-neutral-800/80 hover:text-white transition-colors cursor-pointer"
-                    >
-                      <span>{opt.label}</span>
-                      {range === opt.value && (
-                        <Check className="h-3.5 w-3.5 text-rose-400" />
-                      )}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Event filter selector */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenDropdown((prev) => (prev === "event" ? null : "event"))
-              }
-              className="flex items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900/60 px-3.5 py-1.5 text-xs text-neutral-300 hover:border-neutral-600 transition-colors max-w-[210px] cursor-pointer"
-            >
-              <span className="truncate">{activeEventLabel}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-neutral-500" />
-            </button>
-
-            <AnimatePresence>
-              {openDropdown === "event" && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  className="absolute left-0 top-full mt-2 z-40 w-64 max-h-64 overflow-y-auto rounded-2xl border border-neutral-800 bg-[#141416] p-1.5 shadow-2xl"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedEventId("all");
-                      setOpenDropdown(null);
-                    }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs text-neutral-300 hover:bg-neutral-800/80 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <span>All Events</span>
-                    {selectedEventId === "all" && (
-                      <Check className="h-3.5 w-3.5 text-rose-400" />
-                    )}
-                  </button>
-
-                  {events.map((evt) => (
-                    <button
-                      key={evt.id}
-                      type="button"
+                      role="option"
+                      aria-selected={selectedEventId === evt.id}
                       onClick={() => {
                         setSelectedEventId(evt.id);
                         setOpenDropdown(null);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs text-neutral-300 hover:bg-neutral-800/80 hover:text-white transition-colors cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-[13px] text-neutral-300 transition-colors hover:bg-white/[0.06] hover:text-white"
                     >
                       <span className="truncate">{evt.title}</span>
                       {selectedEventId === evt.id && (
-                        <Check className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                        <Check className="h-4 w-4 shrink-0 text-[#E8202A]" />
                       )}
                     </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+                  </li>
+                ))}
+              </motion.ul>
+            )}
+          </AnimatePresence>
         </div>
-
-        {/* Export / Download Report */}
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          disabled={isExporting}
-          onClick={handleDownloadReport}
-          className="flex items-center justify-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/80 px-4 py-2 text-xs font-semibold text-neutral-200 hover:bg-neutral-800 hover:text-white transition-colors disabled:opacity-50 cursor-pointer"
-        >
-          <Download className="h-4 w-4" />
-          <span>{isExporting ? "Exporting..." : "Download report"}</span>
-        </motion.button>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-950/40 p-3.5 text-xs text-rose-300">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+        <div className="flex items-center gap-3 border border-[#E8202A]/40 bg-[#E8202A]/10 px-4 py-3 text-[13px] text-[#ff4d55]">
+          <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Main 2-Column Responsive Dashboard Layout */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-        {/* Left Column: Metric cards & Activities */}
-        <div className="space-y-6 sm:space-y-8 lg:col-span-2">
-          <AnalyticsCards metrics={metrics} isLoading={isLoading} />
-          <RecentActivities activities={activities} isLoading={isLoading} />
-        </div>
+      <AnalyticsCards
+        metrics={metrics}
+        isLoading={isLoading}
+        rangeLabel={range === "all" ? "Since you started" : `Last ${activeRangeLabel}`}
+      />
 
-        {/* Right Column: Ticket Sales breakdown */}
-        <div className="lg:col-span-1">
-          <TicketSalesBreakdown tiers={tierSales} isLoading={isLoading} />
-        </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <RecentActivities activities={activities} isLoading={isLoading} />
+        <TicketSalesBreakdown tiers={tierSales} isLoading={isLoading} />
       </div>
     </motion.div>
   );

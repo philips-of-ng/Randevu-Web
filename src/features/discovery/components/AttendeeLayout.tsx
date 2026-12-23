@@ -3,43 +3,15 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Compass, Ticket, User } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import Logo from "@/components/ui/Logo";
+import Avatar from "@/components/ui/Avatar";
+
+export { Avatar };
 
 const NAV = [
   { label: "Discover", path: "/events", icon: Compass, end: true },
   { label: "Tickets", path: "/tickets", icon: Ticket, end: false },
   { label: "Profile", path: "/profile", icon: User, end: false },
 ];
-
-export const Avatar: React.FC<{ name?: string; src?: string | null; size?: number; className?: string }> = ({
-  name,
-  src,
-  size = 36,
-  className = "",
-}) => {
-  const initials =
-    (name || "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join("") || "R";
-  return src ? (
-    <img
-      src={src}
-      alt=""
-      style={{ width: size, height: size }}
-      className={`shrink-0 rounded-full object-cover ring-1 ring-white/10 ${className}`}
-    />
-  ) : (
-    <span
-      aria-hidden="true"
-      style={{ width: size, height: size, fontSize: size * 0.38 }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-[#f4efe6] font-serif text-black ${className}`}
-    >
-      {initials}
-    </span>
-  );
-};
 
 export const AttendeeLayout: React.FC = () => {
   const location = useLocation();

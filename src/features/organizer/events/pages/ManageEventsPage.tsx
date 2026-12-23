@@ -181,7 +181,7 @@ export const ManageEventsPage: React.FC = () => {
           ["Tickets sold", totals.sold.toLocaleString()],
           ["Gross sales", money(totals.gross)],
         ].map(([label, value]) => (
-          <div key={label} className="bg-black p-5">
+          <div key={label} className="bg-[#0b0b0c] p-5">
             <dd className="font-serif text-3xl leading-none text-white tabular-nums">{isLoading ? "–" : value}</dd>
             <dt className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-neutral-500">{label}</dt>
           </div>

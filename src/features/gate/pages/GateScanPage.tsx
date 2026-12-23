@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { LogOut } from "lucide-react";
+import Logo from "@/components/ui/Logo";
 import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/context/AuthContext";
 import { clearGateEventId, getGateEventId } from "@/lib/gate-session";
@@ -46,26 +47,24 @@ export const GateScanPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-black px-4 py-6 text-white antialiased sm:px-6">
-      <header className="mx-auto mb-6 flex max-w-5xl items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-amber-400">
-            Door check-in
-          </p>
-          <p className="truncate text-sm font-semibold text-white">
-            {eventTitle || "Your event"}
-          </p>
-          {user?.fullName && (
-            <p className="truncate text-[11px] text-neutral-500">Signed in as {String(user.fullName)}</p>
-          )}
+    <div className="min-h-[100dvh] bg-[#0b0b0c] px-4 py-5 text-white antialiased selection:bg-[#E8202A] selection:text-white sm:px-8">
+      <header className="mx-auto mb-8 flex max-w-6xl items-center justify-between gap-4 border-b border-white/10 pb-5">
+        <div className="flex min-w-0 items-center gap-4">
+          <Logo size="sm" />
+          <div className="min-w-0 border-l border-white/10 pl-4">
+            <p className="truncate text-[14px] font-semibold text-white">{eventTitle || "Your event"}</p>
+            {user?.fullName && (
+              <p className="truncate text-[12px] text-neutral-500">Signed in as {String(user.fullName)}</p>
+            )}
+          </div>
         </div>
         <button
           type="button"
           onClick={handleEndShift}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 transition-colors hover:text-white cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-2 border border-white/15 px-4 py-2.5 text-[13px] font-bold text-white transition-colors hover:border-white/40"
         >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>End shift</span>
+          <LogOut className="h-4 w-4" />
+          End shift
         </button>
       </header>
 

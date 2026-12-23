@@ -34,13 +34,13 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Card({ title, step, goTo, children, issues }: { title: string; step: StepId; goTo: (s: StepId) => void; children: React.ReactNode; issues?: number }) {
   return (
-    <section className={`rounded-2xl border bg-neutral-900/30 p-5 ${issues ? "border-rose-500/40" : "border-neutral-800/80"}`}>
+    <section className={` border bg-neutral-900/30 p-5 ${issues ? "border-[#E8202A]/40" : "border-neutral-800/80"}`}>
       <header className="mb-2 flex items-center justify-between">
         <h3 className="flex items-center gap-2 text-[15px] font-semibold text-white">
-          {issues ? <AlertTriangle className="h-4 w-4 text-rose-400" /> : <CheckCircle2 className="h-4 w-4 text-emerald-400" />}
+          {issues ? <AlertTriangle className="h-4 w-4 text-[#ff4d55]" /> : <CheckCircle2 className="h-4 w-4 text-emerald-400" />}
           {title}
         </h3>
-        <button type="button" onClick={() => goTo(step)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-neutral-400 hover:bg-neutral-900 hover:text-white cursor-pointer">
+        <button type="button" onClick={() => goTo(step)} className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-neutral-400 hover:bg-neutral-900 hover:text-white cursor-pointer">
           <Pencil className="h-3 w-3" /> Edit
         </button>
       </header>
@@ -57,23 +57,23 @@ export const ReviewStep: React.FC<Props> = ({ form, errors, issuesByStep, goTo }
   return (
     <motion.div {...stepMotion} className="space-y-4">
       {totalIssues > 0 ? (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm">
-          <p className="flex items-center gap-2 font-medium text-rose-200">
+        <div className="border border-[#E8202A]/30 bg-[#E8202A]/5 p-4 text-sm">
+          <p className="flex items-center gap-2 font-medium text-[#ff4d55]">
             <AlertTriangle className="h-4 w-4" /> {totalIssues} thing{totalIssues === 1 ? "" : "s"} to fix before publishing
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {(Object.keys(issuesByStep) as StepId[])
               .filter((s) => issuesByStep[s])
               .map((s) => (
-                <button key={s} type="button" onClick={() => goTo(s)} className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-xs text-rose-200 hover:bg-rose-500/10 cursor-pointer">
+                <button key={s} type="button" onClick={() => goTo(s)} className="border border-[#E8202A]/30 px-2.5 py-1 text-xs text-[#ff4d55] hover:bg-[#E8202A]/10 cursor-pointer">
                   {STEP_NAMES[s]} · {issuesByStep[s]}
                 </button>
               ))}
           </div>
-          {errors.stripe && <p className="mt-2 text-xs text-rose-300">{errors.stripe}</p>}
+          {errors.stripe && <p className="mt-2 text-xs text-[#ff4d55]">{errors.stripe}</p>}
         </div>
       ) : (
-        <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+        <div className="flex items-start gap-3 border border-emerald-500/25 bg-emerald-500/5 p-4">
           <Rocket className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
           <div className="text-sm">
             <p className="font-medium text-emerald-200">Ready to publish</p>

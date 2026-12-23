@@ -192,7 +192,7 @@ export const CreateEventPage: React.FC = () => {
           <Link to="/organizer/events" className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-white">
             <ArrowLeft className="h-3.5 w-3.5" /> Events
           </Link>
-          <h1 className="mt-2 font-serif text-3xl font-normal tracking-tight text-white">Create an event</h1>
+          <h1 className="mt-2 font-serif text-4xl leading-none text-white sm:text-5xl">Create an event</h1>
         </div>
         <div className="flex items-center gap-3 text-xs text-neutral-500">
           {saveState && (
@@ -201,23 +201,23 @@ export const CreateEventPage: React.FC = () => {
               {saveState.partial ? "Draft saved without the flyer" : "Draft saved"}
             </span>
           )}
-          <button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 px-3 py-1.5 font-medium text-neutral-300 hover:border-neutral-600 hover:text-white xl:hidden cursor-pointer">
+          <button type="button" onClick={() => setPreviewOpen(true)} className="inline-flex items-center gap-1.5 border border-neutral-800 px-3 py-1.5 font-medium text-neutral-300 hover:border-neutral-600 hover:text-white xl:hidden cursor-pointer">
             <Eye className="h-3.5 w-3.5" /> Preview
           </button>
         </div>
       </div>
 
       {showRestored && restored && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-900/50 px-4 py-3 text-xs">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-neutral-800 bg-neutral-900/50 px-4 py-3 text-xs">
           <span className="flex items-center gap-2 text-neutral-300">
             <History className="h-4 w-4 text-neutral-400" />
             We restored the draft you were working on ({new Date(restored.savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}).
           </span>
           <span className="flex gap-2">
-            <button type="button" onClick={discardDraft} className="rounded-lg px-3 py-1.5 font-medium text-neutral-400 hover:text-white cursor-pointer">
+            <button type="button" onClick={discardDraft} className="px-3 py-1.5 font-medium text-neutral-400 hover:text-white cursor-pointer">
               Start over
             </button>
-            <button type="button" onClick={() => setShowRestored(false)} className="rounded-lg bg-white px-3 py-1.5 font-semibold text-black cursor-pointer">
+            <button type="button" onClick={() => setShowRestored(false)} className="bg-white px-3 py-1.5 font-semibold text-black cursor-pointer">
               Keep editing
             </button>
           </span>
@@ -225,7 +225,7 @@ export const CreateEventPage: React.FC = () => {
       )}
 
       {!isVerified && (
-        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-200">
+        <div className="mb-5 flex items-start gap-2.5 border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-200">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
           Your organizer verification isn&apos;t approved yet. You can prepare your event now, but publishing only works once
           your ID has been approved.
@@ -240,8 +240,8 @@ export const CreateEventPage: React.FC = () => {
             Step {stepIndex + 1} of {STEPS.length}
           </span>
         </div>
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-neutral-900">
-          <motion.div className="h-full rounded-full bg-brand-red" animate={{ width: `${progress}%` }} />
+        <div className="mt-2 h-1 overflow-hidden bg-neutral-900">
+          <motion.div className="h-full bg-brand-red" animate={{ width: `${progress}%` }} />
         </div>
       </div>
 
@@ -257,16 +257,16 @@ export const CreateEventPage: React.FC = () => {
                     type="button"
                     onClick={() => goTo(s.id)}
                     aria-current={state === "current" ? "step" : undefined}
-                    className={`group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                    className={`group flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
                       state === "current" ? "bg-neutral-900" : "hover:bg-neutral-900/50"
                     }`}
                   >
                     <span
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-[11px] font-semibold ${
                         state === "current"
                           ? "border-white bg-white text-black"
                           : state === "error"
-                          ? "border-rose-500/60 bg-rose-500/10 text-rose-300"
+                          ? "border-[#E8202A]/60 bg-[#E8202A]/10 text-[#ff4d55]"
                           : state === "done"
                           ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                           : "border-neutral-700 text-neutral-500"
@@ -298,19 +298,19 @@ export const CreateEventPage: React.FC = () => {
           </AnimatePresence>
 
           {submitError && (
-            <div role="alert" className="mt-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/5 px-4 py-3 text-sm text-rose-200">
+            <div role="alert" className="mt-5 flex items-start gap-2 border border-[#E8202A]/30 bg-[#E8202A]/5 px-4 py-3 text-sm text-[#ff4d55]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {submitError}
             </div>
           )}
 
           {/* Action bar */}
-          <div className="sticky bottom-0 z-10 -mx-1 mt-6 bg-gradient-to-t from-black via-black/95 to-transparent px-1 pb-2 pt-6">
-            <div className="flex items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-950/90 p-2 backdrop-blur">
+          <div className="sticky bottom-0 z-10 -mx-1 mt-6 bg-gradient-to-t from-[#0b0b0c] via-[#0b0b0c]/95 to-transparent px-1 pb-2 pt-6">
+            <div className="flex items-center gap-3 border border-neutral-800 bg-neutral-950/90 p-2 backdrop-blur">
               <button
                 type="button"
                 onClick={handleBack}
-                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium text-neutral-300 hover:bg-neutral-900 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-neutral-300 hover:bg-neutral-900 hover:text-white cursor-pointer"
               >
                 <ArrowLeft className="h-4 w-4" />
                 {stepIndex === 0 ? "Cancel" : "Back"}
@@ -323,7 +323,7 @@ export const CreateEventPage: React.FC = () => {
                   type="button"
                   onClick={() => void handlePublish()}
                   disabled={isSubmitting}
-                  className="ml-auto inline-flex items-center gap-2 rounded-xl bg-brand-red px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(232,32,42,0.35)] hover:bg-[#ff2d38] disabled:opacity-60 sm:ml-0 cursor-pointer"
+                  className="ml-auto inline-flex items-center gap-2 bg-brand-red px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(232,32,42,0.35)] hover:bg-[#ff2d38] disabled:opacity-60 sm:ml-0 cursor-pointer"
                 >
                   {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {isSubmitting ? "Publishing…" : "Publish event"}
@@ -332,7 +332,7 @@ export const CreateEventPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleContinue}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black hover:bg-neutral-200 sm:ml-0 cursor-pointer"
+                  className="ml-auto inline-flex items-center gap-1.5 bg-white px-5 py-2.5 text-sm font-semibold text-black hover:bg-neutral-200 sm:ml-0 cursor-pointer"
                 >
                   {step === "team" && form.collaborators.length === 0 ? "Skip" : "Continue"}
                   <ArrowRight className="h-4 w-4" />
@@ -370,7 +370,7 @@ export const CreateEventPage: React.FC = () => {
             >
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-sm font-medium text-white">Preview</p>
-                <button type="button" aria-label="Close preview" onClick={() => setPreviewOpen(false)} className="rounded-full p-1.5 text-neutral-400 hover:text-white cursor-pointer">
+                <button type="button" aria-label="Close preview" onClick={() => setPreviewOpen(false)} className="p-1.5 text-neutral-400 hover:text-white cursor-pointer">
                   <X className="h-4 w-4" />
                 </button>
               </div>

@@ -88,7 +88,7 @@ export const ScheduleStep: React.FC<Props> = ({ form, update, errors }) => {
           />
         </div>
         {form.scheduleType === "recurring" && (
-          <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs text-amber-200/90">
+          <p className="border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs text-amber-200/90">
             Recurring is shown as a label on your event page. Tickets are sold for the dates above, so create a separate
             event for each date you want to sell tickets for.
           </p>
