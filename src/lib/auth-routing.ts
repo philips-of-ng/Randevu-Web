@@ -34,7 +34,8 @@ export function getDefaultRouteForUser(
 
   const role = normalizeRole(user.role);
   if (role === "ADMIN") {
-    return (import.meta.env.VITE_ADMIN_BASE_PATH?.trim() || "/ops/rnv-admin").replace(/\/+$/, "") + "/overview";
+    const base = import.meta.env.VITE_ADMIN_BASE_PATH?.trim();
+    return base ? `${base.replace(/\/+$/, "")}/overview` : "/";
   }
   if (role === "SCANNER") {
     // Gate staff only ever use the scanner for the event they signed in to.

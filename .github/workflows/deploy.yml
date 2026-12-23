@@ -36,7 +36,10 @@ jobs:
 
       - name: Build project
         env:
-          GITHUB_PAGES: 'true'
+          # Settings → Secrets and variables → Actions. The build fails without VITE_API_URL.
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_ADMIN_LOGIN_PATH: ${{ secrets.VITE_ADMIN_LOGIN_PATH }}
+          VITE_ADMIN_BASE_PATH: ${{ secrets.VITE_ADMIN_BASE_PATH }}
         run: |
           npm run build
           cp dist/index.html dist/404.html

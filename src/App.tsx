@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -20,27 +20,48 @@ import { LocationStepPage } from "./features/onboarding/pages/LocationStepPage";
 import { OnboardingSuccessPage } from "./features/onboarding/pages/OnboardingSuccessPage";
 import PasswordStepPage from "./features/onboarding/pages/PasswordStepPage";
 import LoginPage from "./features/auth/pages/LoginPage";
-import {
-  ADMIN_BASE_PATH,
-  ADMIN_LOGIN_PATH,
-  AdminLayout,
-  AdminLoginGuard,
-  AdminLoginPage,
-  AdminRouteGuard,
-  AnalyticsPage as AdminAnalyticsPage,
-  EventsPage as AdminEventsPage,
-  OrdersPage as AdminOrdersPage,
-  OrganizersKycPage as AdminOrganizersKycPage,
-  OverviewPage as AdminOverviewPage,
-  TicketsPage as AdminTicketsPage,
-} from "./features/admin";
+import { ADMIN_BASE_PATH, ADMIN_ENABLED, ADMIN_LOGIN_PATH } from "./features/admin/routes/adminPaths";
+import { AdminLoginGuard, AdminRouteGuard } from "./features/admin/routes/AdminRouteGuard";
 
-// Organizer Portal imports
-import OrganizerLayout from "./features/organizer/layout/OrganizerLayout";
-import DashboardPage from "./features/organizer/dashboard/pages/DashboardPage";
-import CreateEventPage from "./features/organizer/events/create/pages/CreateEventPage";
-import ManageEventsPage from "./features/organizer/events/pages/ManageEventsPage";
-import EventDetailsPage from "./features/organizer/events/pages/EventDetailsPage";
+/**
+ * Pages most visitors never open (organizer, admin, door staff, checkout) load on
+ * demand. After a deploy, a tab left open can ask for files that no longer exist;
+ * reload once to pick up the new build instead of failing.
+ */
+function lazyPage<T extends React.ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  return lazy(() =>
+    load()
+      .then((mod) => {
+        sessionStorage.removeItem("randevu_chunk_reload");
+        return mod;
+      })
+      .catch((err) => {
+      const key = "randevu_chunk_reload";
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        window.location.reload();
+        return new Promise<{ default: T }>(() => {});
+      }
+      throw err;
+    }),
+  );
+}
+
+const AdminLayout = lazyPage(() => import("./features/admin/layouts/AdminLayout"));
+const AdminLoginPage = lazyPage(() => import("./features/admin/pages/AdminLoginPage"));
+const AdminAnalyticsPage = lazyPage(() => import("./features/admin/pages/AnalyticsPage"));
+const AdminEventsPage = lazyPage(() => import("./features/admin/pages/EventsPage"));
+const AdminOrdersPage = lazyPage(() => import("./features/admin/pages/OrdersPage"));
+const AdminOrganizersKycPage = lazyPage(() => import("./features/admin/pages/OrganizersKycPage"));
+const AdminOverviewPage = lazyPage(() => import("./features/admin/pages/OverviewPage"));
+const AdminTicketsPage = lazyPage(() => import("./features/admin/pages/TicketsPage"));
+
+// Organizer Portal
+const OrganizerLayout = lazyPage(() => import("./features/organizer/layout/OrganizerLayout"));
+const DashboardPage = lazyPage(() => import("./features/organizer/dashboard/pages/DashboardPage"));
+const CreateEventPage = lazyPage(() => import("./features/organizer/events/create/pages/CreateEventPage"));
+const ManageEventsPage = lazyPage(() => import("./features/organizer/events/pages/ManageEventsPage"));
+const EventDetailsPage = lazyPage(() => import("./features/organizer/events/pages/EventDetailsPage"));
 
 // Discovery / Attendee Feed import
 import ExploreEventsPage from "./features/discovery/pages/ExploreEventsPage";
@@ -48,20 +69,20 @@ import AttendeeLayout from "./features/discovery/components/AttendeeLayout";
 import YourTicketsPage from "./features/discovery/pages/YourTicketsPage";
 import YourProfilePage from "./features/discovery/pages/YourProfilePage";
 import AttendeeEventDetailPage from "./features/discovery/pages/AttendeeEventDetailPage";
-import CheckoutPage from "./features/discovery/pages/CheckoutPage";
-import OrganizerKycStepPage from "./features/onboarding/pages/OrganizerKycStepPage";
-import VerificationPendingPage from "./features/onboarding/pages/VerificationPendingPage";
-import PayoutsPage from "./features/organizer/pages/PayoutsPage";
-import ScannerPage from "./features/organizer/scanner/ScannerPage";
-import SettingsPage from "./features/organizer/SettingsPage";
+const CheckoutPage = lazyPage(() => import("./features/discovery/pages/CheckoutPage"));
+const OrganizerKycStepPage = lazyPage(() => import("./features/onboarding/pages/OrganizerKycStepPage"));
+const VerificationPendingPage = lazyPage(() => import("./features/onboarding/pages/VerificationPendingPage"));
+const PayoutsPage = lazyPage(() => import("./features/organizer/pages/PayoutsPage"));
+const ScannerPage = lazyPage(() => import("./features/organizer/scanner/ScannerPage"));
+const SettingsPage = lazyPage(() => import("./features/organizer/SettingsPage"));
 import {
   getDefaultRouteForUser,
   getPostLoginRoute,
   isOrganizerVerified,
   normalizeRole,
 } from "./lib/auth-routing";
-import GateLoginPage from "./features/gate/pages/GateLoginPage";
-import GateScanPage from "./features/gate/pages/GateScanPage";
+const GateLoginPage = lazyPage(() => import("./features/gate/pages/GateLoginPage"));
+const GateScanPage = lazyPage(() => import("./features/gate/pages/GateScanPage"));
 import { getGateEventId } from "./lib/gate-session";
 
 const queryClient = new QueryClient({
@@ -212,6 +233,7 @@ export const App: React.FC = () => {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL}>
+          <Suspense fallback={<FullScreenSessionLoader />}>
           <Routes>
             {/* Smart Root & Login: Automatically redirects authenticated users to their portal */}
             <Route path="/" element={<RootRouteHandler />} />
@@ -375,7 +397,8 @@ export const App: React.FC = () => {
             <Route path="/gate" element={<GateLoginRoute />} />
             <Route path="/gate/scan" element={<GateScanRoute />} />
 
-            {/* Admin (secret login + ADMIN-guarded console). Not linked from public UI. */}
+            {/* Admin (secret login + ADMIN-guarded console). Not linked from public UI; off unless its paths are configured. */}
+            {ADMIN_ENABLED && (
             <Route
               path={ADMIN_LOGIN_PATH}
               element={
@@ -384,6 +407,8 @@ export const App: React.FC = () => {
                 </AdminLoginGuard>
               }
             />
+            )}
+            {ADMIN_ENABLED && (
             <Route element={<AdminRouteGuard />}>
               <Route path={ADMIN_BASE_PATH} element={<AdminLayout />}>
                 <Route index element={<Navigate to="overview" replace />} />
@@ -395,10 +420,12 @@ export const App: React.FC = () => {
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
               </Route>
             </Route>
+            )}
 
             {/* Fallback */}
             <Route path="*" element={<RootRouteHandler />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

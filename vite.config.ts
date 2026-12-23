@@ -14,7 +14,9 @@ export default defineConfig(({ command, mode }) => {
   }
 
   return {
-    base: process.env.GITHUB_PAGES ? "/Randevu-Web/" : "/",
+    // Served from the root of its own domain. Sign-out, share links, checkout
+    // return URLs and the API's email links all assume "/".
+    base: "/",
     plugins: [react(), tailwindcss()],
     server: {
       port: 3000,

@@ -1,4 +1,4 @@
-﻿export { ADMIN_BASE_PATH, ADMIN_LOGIN_PATH, adminPath, isAdminRole } from "./routes/adminPaths";
+export { ADMIN_BASE_PATH, ADMIN_ENABLED, ADMIN_LOGIN_PATH, adminPath, isAdminRole } from "./routes/adminPaths";
 export { AdminRouteGuard, AdminLoginGuard } from "./routes/AdminRouteGuard";
 export { default as AdminLayout } from "./layouts/AdminLayout";
 export { default as AdminLoginPage } from "./pages/AdminLoginPage";

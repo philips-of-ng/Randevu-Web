@@ -1,9 +1,9 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Shield, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getErrorMessage } from "../api/adminApi";
-import { ADMIN_LOGIN_PATH, adminPath, isAdminRole } from "../routes/adminPaths";
+import { adminPath, isAdminRole } from "../routes/adminPaths";
 import Logo from "@/components/ui/Logo";
 
 export const AdminLoginPage: React.FC = () => {
@@ -89,7 +89,6 @@ export const AdminLoginPage: React.FC = () => {
             </button>
           </form>
 
-          <p className="mt-5 text-[10px] text-neutral-600">Route: {ADMIN_LOGIN_PATH}</p>
         </div>
       </div>
     </div>
