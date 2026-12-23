@@ -48,5 +48,7 @@ to `index.html`:
 - Anything else (nginx, S3 + CloudFront…): send unknown paths to `/index.html`
   with status 200.
 
-The API must allow this site's origin in CORS, and its `FRONTEND_URL` must be
-this site's address, so links in emails and payment return pages land here.
+On the API, set `FRONTEND_URL` to this site's origin (e.g.
+`https://randevu.example.com`, no sub-folder) so CORS, links in emails and payment
+return pages point here. Put any other address the site is served from, such as
+the `www.` variant, in the API's `CORS_ORIGINS` (comma-separated).
