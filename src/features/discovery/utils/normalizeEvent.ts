@@ -39,6 +39,8 @@ export function normalizeBackendEvent(raw: any) {
         ? t.quantity
         : t.totalCapacity || 0,
     benefits: Array.isArray(t.benefits) ? t.benefits : [],
+    description: typeof t.description === "string" ? t.description : "",
+    maxPerOrder: typeof t.maxPerOrder === "number" ? t.maxPerOrder : undefined,
     salesStart: t.salesStart || undefined,
     salesEnd: t.salesEnd || undefined,
   }));
@@ -71,7 +73,8 @@ export function normalizeBackendEvent(raw: any) {
     organizerName:
       evt.organizer?.fullName ||
       evt.organizer?.name ||
-      "Verified Creator",
+      evt.organizer?.username ||
+      "",
   };
 }
 export type SaleStatus = { state: "on-sale" | "upcoming" | "ended" | "sold-out"; opensAt?: Date };

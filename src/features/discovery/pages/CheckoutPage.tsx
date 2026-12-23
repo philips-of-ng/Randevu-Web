@@ -1,345 +1,221 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  Clock,
-  Calendar,
-  MapPin,
-  Lock,
-  CheckCircle2,
-  AlertCircle,
-} from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, ArrowLeft, Check, Lock } from "lucide-react";
 import { apiClient, ApiError } from "../../../lib/api-client";
+import { formatMoney } from "../utils/publicEvents";
 
-interface ReservationData {
+interface LineItem {
+  ticketTierId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  subtotal: number;
+}
+
+interface ReservationView {
   id: string;
   eventId: string;
-  tierId: string;
-  quantity: number;
+  items: LineItem[];
+  total: number;
   expiresAt?: string;
   ttlSecondsRemaining?: number;
-  eventTitle?: string;
+  eventTitle: string;
   flyerUrl?: string;
   startDate?: string;
-  locationLabel?: string;
-  tierTitle?: string;
-  unitPrice?: number;
-  totalAmount?: number;
+  place: string;
 }
 
 // Fallback only. The real hold comes from the reservation's expiresAt, and
 // POST /orders/checkout extends it to ~36 minutes (returned as data.expiresAt).
 const RESERVATION_DURATION_SECONDS = 5 * 60;
 
+function toView(rawRes: any, rawEvent?: any, fallbackId?: string): ReservationView {
+  const data = rawRes?.data || rawRes || {};
+  const evt = rawEvent || data?.event || {};
+  const items: LineItem[] = (Array.isArray(data?.items) ? data.items : []).map((it: any) => {
+    const quantity = Number(it?.quantity) || 1;
+    const unitPrice = Number(it?.unitPrice ?? it?.price) || 0;
+    return {
+      ticketTierId: it?.ticketTierId || it?.tierId || "",
+      name: it?.name || "Ticket",
+      unitPrice,
+      quantity,
+      subtotal: typeof it?.subtotal === "number" ? it.subtotal : unitPrice * quantity,
+    };
+  });
+  const total = typeof data?.totalAmount === "number" ? data.totalAmount : items.reduce((s, i) => s + i.subtotal, 0);
+  const city = evt?.city || evt?.location?.city;
+  const venue = evt?.venue || evt?.location?.streetAddress;
+  const online = /^online$/i.test(city || "") || evt?.isVirtual || evt?.location?.isVirtual;
+
+  return {
+    id: data?.reservationId || data?.id || fallbackId || "",
+    eventId: data?.eventId || evt?.id || "",
+    items,
+    total,
+    expiresAt: data?.expiresAt,
+    ttlSecondsRemaining: typeof data?.ttlSecondsRemaining === "number" ? data.ttlSecondsRemaining : undefined,
+    eventTitle: evt?.title || "Your event",
+    flyerUrl: evt?.flyerUrl || evt?.bannerUrl,
+    startDate: evt?.startDate || evt?.schedule?.startDate,
+    place: online ? "Online event" : [venue, city].filter(Boolean).join(", ") || "Venue to be announced",
+  };
+}
+
+function remainingSeconds(r: ReservationView) {
+  if (r.expiresAt) {
+    const ms = new Date(r.expiresAt).getTime();
+    if (!Number.isNaN(ms)) return Math.max(0, Math.floor((ms - Date.now()) / 1000));
+  }
+  if (typeof r.ttlSecondsRemaining === "number") return Math.max(0, Math.floor(r.ttlSecondsRemaining));
+  return RESERVATION_DURATION_SECONDS;
+}
+
+const Centered: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-4 text-center">{children}</div>
+);
+
 export const CheckoutPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const routerLocation = useLocation();
   const reservationId = searchParams.get("reservationId");
-
-  const sessionId =
-    searchParams.get("session_id") ||
-    searchParams.get("reference") ||
-    searchParams.get("trxref");
+  const sessionId = searchParams.get("session_id") || searchParams.get("reference") || searchParams.get("trxref");
   const wasCanceled = searchParams.get("canceled") === "true";
+  const navState = (routerLocation.state as { reservation?: any; event?: any }) || {};
 
-  const navState =
-    (routerLocation.state as {
-      reservation?: any;
-      event?: any;
-    }) || {};
-
-  const [reservation, setReservation] = useState<ReservationData | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState<number>(
-    RESERVATION_DURATION_SECONDS,
-  );
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [reservation, setReservation] = useState<ReservationView | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(RESERVATION_DURATION_SECONDS);
+  // Length of the current hold, for the progress bar (5 min, or ~36 min once Stripe checkout starts).
+  const [holdLength, setHoldLength] = useState(RESERVATION_DURATION_SECONDS);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [orderComplete, setOrderComplete] = useState<boolean>(false);
+  const [orderComplete, setOrderComplete] = useState(false);
   // Paid, but the order couldn't be fulfilled (sold out / event cancelled): the API refunded it.
-  const [paymentRefunded, setPaymentRefunded] = useState<boolean>(false);
+  const [paymentRefunded, setPaymentRefunded] = useState(false);
 
-  const normalizeReservation = (
-    rawRes: any,
-    rawEvent?: any,
-    fallbackId?: string,
-  ): ReservationData => {
-    const data = rawRes?.data || rawRes || {};
-    const firstItem = Array.isArray(data?.items) ? data.items[0] : undefined;
-    const evt = rawEvent || data?.event || {};
-    const tier = data?.tier || {};
-
-    const quantity = Number(firstItem?.quantity ?? data?.quantity) || 1;
-
-    const unitPrice =
-      typeof firstItem?.unitPrice === "number"
-        ? firstItem.unitPrice
-        : typeof data?.unitPrice === "number"
-          ? data.unitPrice
-          : typeof data?.price === "number"
-            ? data.price
-            : typeof tier?.price === "number"
-              ? tier.price
-              : 0;
-
-    const totalAmount =
-      typeof data?.totalAmount === "number"
-        ? data.totalAmount
-        : typeof firstItem?.subtotal === "number"
-          ? firstItem.subtotal
-          : unitPrice * quantity;
-
-    const city = evt?.city || evt?.location?.city;
-    const street = evt?.venue || evt?.location?.streetAddress || evt?.address;
-    const locationLabel =
-      data?.locationLabel ||
-      (city
-        ? street
-          ? `${city}, ${street}`
-          : city
-        : evt?.isVirtual || evt?.location?.isVirtual
-          ? "Virtual Event"
-          : "Venue TBA");
-
-    return {
-      id: data?.reservationId || data?.id || data?._id || fallbackId || "",
-      eventId: data?.eventId || evt?.id || evt?._id || "",
-      tierId:
-        firstItem?.ticketTierId ||
-        firstItem?.tierId ||
-        data?.tierId ||
-        tier?.id ||
-        tier?._id ||
-        "",
-      quantity,
-      expiresAt: data?.expiresAt || data?.lockExpiresAt,
-      ttlSecondsRemaining:
-        typeof data?.ttlSecondsRemaining === "number"
-          ? data.ttlSecondsRemaining
-          : undefined,
-      eventTitle: data?.eventTitle || evt?.title || "Event Experience",
-      flyerUrl: data?.flyerUrl || evt?.bannerUrl || evt?.flyerUrl,
-      startDate:
-        data?.startDate ||
-        evt?.startDate ||
-        evt?.schedule?.startDate ||
-        evt?.date,
-      locationLabel,
-      tierTitle:
-        firstItem?.name ||
-        data?.tierTitle ||
-        tier?.name ||
-        tier?.title ||
-        "Selected Tier",
-      unitPrice,
-      totalAmount,
-    };
+  const finish = () => {
+    setOrderComplete(true);
+    queryClient.invalidateQueries({ queryKey: ["my-tickets"] });
+    queryClient.invalidateQueries({ queryKey: ["public-events"] });
+    setTimeout(() => navigate("/tickets", { replace: true }), 1600);
   };
 
-  const computeRemainingSeconds = (item: ReservationData): number => {
-    if (item.expiresAt) {
-      const expiryMs = new Date(item.expiresAt).getTime();
-      if (!Number.isNaN(expiryMs)) {
-        return Math.max(0, Math.floor((expiryMs - Date.now()) / 1000));
-      }
-    }
-    if (typeof item.ttlSecondsRemaining === "number") {
-      return Math.max(0, Math.floor(item.ttlSecondsRemaining));
-    }
-    return RESERVATION_DURATION_SECONDS;
-  };
-
-  // Handle Stripe/gateway callback verification when ?session_id=... is in URL
+  // Returning from Stripe with ?session_id=…: confirm the payment.
   useEffect(() => {
     if (wasCanceled) {
-      setCheckoutError(
-        "Payment was canceled. Your hold is still active if time remains.",
-      );
+      setCheckoutError("Payment was cancelled. Your tickets are still held if time remains.");
       return;
     }
     if (!sessionId) return;
 
-    const verifyPayment = async () => {
+    (async () => {
       try {
         setIsSubmitting(true);
         setCheckoutError(null);
-        await apiClient.post("/orders/verify", {
-          reservationId,
-          sessionId,
-        });
-        setOrderComplete(true);
-        setTimeout(() => {
-          navigate("/tickets", { replace: true });
-        }, 1200);
+        await apiClient.post("/orders/verify", { reservationId, sessionId });
+        finish();
       } catch (err: any) {
-        console.error(
-          "Stripe verification failed:",
-          err?.response?.data || err,
-        );
-        // 409 = tickets sold out or the event was cancelled while paying.
-        // The buyer was refunded automatically; the API message explains it.
-        if (err instanceof ApiError && err.status === 409) {
-          setPaymentRefunded(true);
-        }
-        setCheckoutError(
-          err?.message ||
-            "Payment verification failed. Please contact support if charged.",
-        );
+        // 409 = sold out or the event was cancelled while paying; the buyer was refunded automatically.
+        if (err instanceof ApiError && err.status === 409) setPaymentRefunded(true);
+        setCheckoutError(err?.message || "We couldn't confirm your payment. Contact support if you were charged.");
       } finally {
         setIsSubmitting(false);
         setIsLoading(false);
       }
-    };
+    })();
+  }, [sessionId, wasCanceled, reservationId]);
 
-    verifyPayment();
-  }, [sessionId, wasCanceled, reservationId, navigate]);
-
-  // Load reservation & hydrate event metadata
+  // Load the reservation and the event it belongs to.
   useEffect(() => {
     if (sessionId) return;
-
     if (!reservationId && !navState.reservation) {
-      setLoadError("Missing reservation ID.");
+      setLoadError("This checkout link is missing its reservation.");
       setIsLoading(false);
       return;
     }
 
     let cancelled = false;
-
-    const loadReservationAndEvent = async () => {
+    (async () => {
       try {
         setIsLoading(true);
         setLoadError(null);
-
-        let currentRes: any = navState.reservation || null;
-        let currentEvent: any = navState.event || null;
+        let res: any = navState.reservation || null;
+        let evt: any = navState.event || null;
 
         if (reservationId) {
           try {
-            const res = await apiClient.get(`/reservations/${reservationId}`);
-            const fetchedRes =
-              res.data?.data || res.data?.reservation || res.data;
-            if (fetchedRes && typeof fetchedRes === "object") {
-              currentRes = { ...(currentRes || {}), ...fetchedRes };
-            }
-          } catch (resErr) {
-            if (!currentRes) throw resErr;
+            const r = await apiClient.get(`/reservations/${encodeURIComponent(reservationId)}`);
+            const fetched = r.data?.data || r.data?.reservation || r.data;
+            if (fetched && typeof fetched === "object") res = { ...(res || {}), ...fetched };
+          } catch (e) {
+            if (!res) throw e;
           }
         }
 
-        let normalized = normalizeReservation(
-          currentRes,
-          currentEvent,
-          reservationId || undefined,
-        );
-
-        if (
-          normalized.eventId &&
-          (!currentEvent ||
-            normalized.eventTitle === "Event Experience" ||
-            !normalized.flyerUrl ||
-            !normalized.startDate)
-        ) {
+        let view = toView(res, evt, reservationId || undefined);
+        if (view.eventId && (!evt || !view.startDate)) {
           try {
-            const evtResp = await apiClient.get(
-              `/events/${normalized.eventId}`,
-            );
-            const fetchedEvt =
-              evtResp.data?.event || evtResp.data?.data || evtResp.data;
-            if (fetchedEvt) {
-              currentEvent = fetchedEvt;
-              normalized = normalizeReservation(
-                currentRes,
-                currentEvent,
-                reservationId || undefined,
-              );
-            }
+            const e = await apiClient.get(`/events/${encodeURIComponent(view.eventId)}`);
+            evt = e.data?.event || e.data?.data || e.data;
+            view = toView(res, evt, reservationId || undefined);
           } catch {
-            // Keep existing normalized data if event hydration fails
+            /* keep what we have */
           }
         }
 
         if (cancelled) return;
-        setReservation(normalized);
-        setSecondsLeft(computeRemainingSeconds(normalized));
+        setReservation(view);
+        const left = remainingSeconds(view);
+        setSecondsLeft(left);
+        setHoldLength(Math.max(left, RESERVATION_DURATION_SECONDS));
       } catch (err: any) {
-        if (cancelled) return;
-        console.error(
-          "Failed to fetch reservation:",
-          err?.response?.data || err,
-        );
-        setLoadError(err?.message || "Reservation not found or expired.");
+        if (!cancelled) setLoadError(err?.message || "This hold has expired or doesn't exist.");
       } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
+        if (!cancelled) setIsLoading(false);
       }
-    };
-
-    loadReservationAndEvent();
+    })();
 
     return () => {
       cancelled = true;
     };
   }, [reservationId, sessionId]);
 
-  // Countdown tick
+  // Countdown
   useEffect(() => {
     if (isLoading || loadError || orderComplete) return;
-
-    const interval = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
+    const t = setInterval(() => setSecondsLeft((s) => (s <= 1 ? 0 : s - 1)), 1000);
+    return () => clearInterval(t);
   }, [isLoading, loadError, orderComplete]);
 
-  const isExpired =
-    secondsLeft <= 0 && !isLoading && !loadError && !orderComplete;
+  const isExpired = secondsLeft <= 0 && !isLoading && !loadError && !orderComplete;
+  const clock = useMemo(
+    () => `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`,
+    [secondsLeft],
+  );
+  const totalTickets = reservation?.items.reduce((n, i) => n + i.quantity, 0) || 0;
+  const progress = Math.min(1, secondsLeft / Math.max(holdLength, 1));
 
-  const formattedTimer = useMemo(() => {
-    const mins = Math.floor(secondsLeft / 60);
-    const secs = secondsLeft % 60;
-    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-  }, [secondsLeft]);
-
-  const subtotal = useMemo(() => {
-    if (!reservation) return 0;
-    if (typeof reservation.totalAmount === "number") {
-      return reservation.totalAmount;
-    }
-    return (reservation.unitPrice || 0) * reservation.quantity;
-  }, [reservation]);
-
-  const handleCompleteCheckout = async () => {
+  const handlePay = async () => {
     if (!reservation || isExpired || isSubmitting) return;
-
     try {
       setIsSubmitting(true);
       setCheckoutError(null);
-
-      const callbackUrl = `${window.location.origin}/checkout?reservationId=${reservation.id}`;
-      const res = await apiClient.post("/orders/checkout", {
-        reservationId: reservation.id,
-        callbackUrl,
-      });
-
+      const callbackUrl = `${window.location.origin}/checkout?reservationId=${encodeURIComponent(reservation.id)}`;
+      const res = await apiClient.post("/orders/checkout", { reservationId: reservation.id, callbackUrl });
       const payload = res.data?.data || res.data;
 
       // Checkout extends the hold for the life of the Stripe session (~36 min).
       if (payload?.expiresAt) {
         const extended = { ...reservation, expiresAt: payload.expiresAt };
         setReservation(extended);
-        setSecondsLeft(computeRemainingSeconds(extended));
+        const left = remainingSeconds(extended);
+        setSecondsLeft(left);
+        setHoldLength(Math.max(left, 1));
       }
 
       const redirectUrl = payload?.checkoutUrl || payload?.authorizationUrl;
@@ -347,258 +223,201 @@ export const CheckoutPage: React.FC = () => {
         window.location.href = redirectUrl;
         return;
       }
-
-      setOrderComplete(true);
-      setTimeout(() => {
-        navigate("/tickets", { replace: true });
-      }, 1200);
+      finish();
     } catch (err: any) {
-      console.error(
-        "Checkout initialization failed:",
-        err?.response?.data || err,
-      );
       const data = err?.response?.data;
-      const gatewayMsg =
-        data?.errors?.meta?.nextStep ||
-        data?.errors?.message ||
-        err?.message ||
-        "Could not initialize checkout.";
-      setCheckoutError(gatewayMsg);
+      setCheckoutError(data?.errors?.meta?.nextStep || data?.errors?.message || err?.message || "Checkout couldn't start. Try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  /* ---------- States ---------- */
+
   if (isLoading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center text-xs font-semibold text-neutral-400">
-        {sessionId ? "Verifying payment..." : "Locking your ticket hold..."}
-      </div>
+      <Centered>
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+        <p className="mt-4 text-[13px] text-neutral-400">{sessionId ? "Confirming your payment…" : "Holding your tickets…"}</p>
+      </Centered>
     );
   }
 
   if (orderComplete) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center space-y-3 px-4 text-center">
-        <CheckCircle2 className="h-10 w-10 text-emerald-400" />
-        <h2 className="text-xl font-black uppercase tracking-tight text-white">
-          Tickets Confirmed
-        </h2>
-        <p className="text-xs text-neutral-400">
-          Taking you to your tickets...
-        </p>
-      </div>
+      <Centered>
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E8202A]">
+          <Check className="h-8 w-8 text-white" strokeWidth={2.5} />
+        </div>
+        <h1 className="mt-6 font-serif text-5xl leading-none text-white">You're in.</h1>
+        <p className="mt-3 text-sm text-neutral-400">Your tickets are in your wallet. Taking you there now…</p>
+      </Centered>
     );
   }
 
   if (checkoutError && !reservation) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center space-y-4 px-4 text-center">
-        <AlertCircle className="h-7 w-7 text-rose-500" />
-        {paymentRefunded && (
-          <h2 className="text-lg font-black uppercase tracking-tight text-white">
-            Payment Refunded
-          </h2>
-        )}
-        <p className="text-sm font-bold text-rose-400 max-w-md">
-          {checkoutError}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate("/events")}
-          className="rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
-        >
-          Back to Explore
-        </button>
-      </div>
+      <Centered>
+        <AlertCircle className="h-8 w-8 text-[#ff4d55]" />
+        {paymentRefunded && <h1 className="mt-4 font-serif text-4xl text-white">Payment refunded</h1>}
+        <p className="mt-3 text-sm leading-relaxed text-neutral-300">{checkoutError}</p>
+        <Link to="/events" className="mt-6 bg-white px-5 py-3 text-[13px] font-bold text-black transition hover:bg-[#E8202A] hover:text-white">
+          Back to Discover
+        </Link>
+      </Centered>
     );
   }
 
   if (loadError || !reservation) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center space-y-4 px-4 text-center">
-        <AlertCircle className="h-7 w-7 text-rose-500" />
-        <p className="text-sm font-bold text-rose-400">
-          {loadError || "Reservation unavailable."}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate("/events")}
-          className="rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
-        >
-          Back to Explore
-        </button>
-      </div>
+      <Centered>
+        <p className="font-serif text-4xl text-white">This hold has ended.</p>
+        <p className="mt-3 text-sm text-neutral-400">{loadError || "Pick your tickets again to start a new one."}</p>
+        <Link to="/events" className="mt-6 bg-white px-5 py-3 text-[13px] font-bold text-black transition hover:bg-[#E8202A] hover:text-white">
+          Back to Discover
+        </Link>
+      </Centered>
     );
   }
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="max-w-4xl mx-auto px-4 py-8 pb-28 space-y-8 text-neutral-200"
-    >
-      {/* Top Bar: Back + Countdown */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={() =>
-            reservation.eventId
-              ? navigate(`/events/${reservation.eventId}`)
-              : navigate("/events")
-          }
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-all cursor-pointer"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Event</span>
-        </button>
+  const start = reservation.startDate ? new Date(reservation.startDate) : null;
+  const eventLink = reservation.eventId ? `/events/${encodeURIComponent(reservation.eventId)}` : "/events";
 
+  return (
+    <div className="mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-6">
+      <Link to={eventLink} className="inline-flex items-center gap-2 text-[13px] font-semibold text-neutral-300 transition hover:text-white">
+        <ArrowLeft className="h-4 w-4" /> Back to event
+      </Link>
+
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="font-serif text-5xl leading-none text-white sm:text-6xl">Checkout</h1>
         <div
-          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-mono font-bold ${
-            isExpired
-              ? "border-rose-800/70 bg-rose-950/60 text-rose-400"
-              : secondsLeft <= 60
-                ? "border-amber-700/70 bg-amber-950/50 text-amber-300"
-                : "border-neutral-800 bg-neutral-900/80 text-white"
+          role="timer"
+          aria-live="off"
+          className={`min-w-[220px] border px-4 py-3 ${
+            isExpired ? "border-[#E8202A]/60 bg-[#1a0b0c]" : secondsLeft <= 60 ? "border-amber-500/50 bg-amber-950/30" : "border-white/10 bg-white/[0.03]"
           }`}
         >
-          <Clock className="h-3.5 w-3.5" />
-          <span>
-            {isExpired ? "Hold Expired" : `Hold Expires in ${formattedTimer}`}
-          </span>
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-neutral-400">
+              {isExpired ? "Hold expired" : "Tickets held for"}
+            </span>
+            <span className={`font-mono text-xl font-bold tabular-nums ${isExpired ? "text-[#ff4d55]" : "text-white"}`}>{clock}</span>
+          </div>
+          <div className="mt-2 h-[3px] bg-white/10">
+            <div
+              className={`h-full transition-[width] duration-1000 ease-linear ${secondsLeft <= 60 ? "bg-amber-400" : "bg-white"}`}
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Main Checkout Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-        {/* Left: Event & Pass Summary */}
-        <div className="md:col-span-7 rounded-3xl border border-neutral-800 bg-neutral-900/50 p-6 space-y-6">
-          <div className="flex gap-4 items-center">
-            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950">
+      <div className="mt-8 grid items-start gap-6 md:grid-cols-[1fr_380px]">
+        {/* Ticket preview */}
+        <div className="relative overflow-hidden border border-white/10 bg-[#f4efe6] text-black">
+          <div className="grid grid-cols-[110px_1fr] sm:grid-cols-[150px_1fr]">
+            <div className="relative">
               {reservation.flyerUrl ? (
-                <img
-                  src={reservation.flyerUrl}
-                  alt={reservation.eventTitle}
-                  className="h-full w-full object-cover"
-                />
+                <img src={reservation.flyerUrl} alt="" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-[10px] text-neutral-600">
-                  No Flyer
-                </div>
+                <div className="h-full w-full bg-neutral-300" />
               )}
             </div>
-
-            <div className="space-y-1 min-w-0">
-              <h1 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white truncate">
-                {reservation.eventTitle}
-              </h1>
-              <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                <Calendar className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                <span className="truncate">
-                  {reservation.startDate
-                    ? new Date(reservation.startDate).toLocaleString("en-US", {
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "Date TBA"}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                <MapPin className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
-                <span className="truncate">{reservation.locationLabel}</span>
-              </div>
+            <div className="p-5 sm:p-6">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#E8202A]">Admit {totalTickets}</p>
+              <h2 className="mt-2 font-serif text-2xl leading-tight sm:text-3xl">{reservation.eventTitle}</h2>
+              <dl className="mt-4 grid grid-cols-2 gap-4 text-[12px]">
+                <div>
+                  <dt className="font-bold uppercase tracking-[0.16em] text-black/50">Date</dt>
+                  <dd className="mt-1 font-semibold">
+                    {start ? start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : "TBA"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-bold uppercase tracking-[0.16em] text-black/50">Time</dt>
+                  <dd className="mt-1 font-semibold">{start ? start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "TBA"}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="font-bold uppercase tracking-[0.16em] text-black/50">Venue</dt>
+                  <dd className="mt-1 font-semibold">{reservation.place}</dd>
+                </div>
+              </dl>
             </div>
           </div>
-
-          <div className="border-t border-neutral-800/80 pt-5 space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-neutral-400">Pass Tier</span>
-              <span className="font-bold text-white">
-                {reservation.tierTitle}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-neutral-400">Quantity</span>
-              <span className="font-mono font-bold text-white">
-                {reservation.quantity}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-neutral-400">Unit Price</span>
-              <span className="font-mono font-semibold text-neutral-200">
-                ${(reservation.unitPrice || 0).toFixed(2)}
-              </span>
-            </div>
+          <div className="relative border-t-2 border-dashed border-black/20 px-5 py-4 sm:px-6">
+            <span aria-hidden="true" className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#0b0b0c]" />
+            <span aria-hidden="true" className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#0b0b0c]" />
+            <ul className="space-y-1.5 text-[13px]">
+              {reservation.items.map((i) => (
+                <li key={i.ticketTierId || i.name} className="flex justify-between gap-3">
+                  <span>
+                    <span className="font-bold">{i.quantity}×</span> {i.name}
+                  </span>
+                  <span className="font-semibold tabular-nums">{formatMoney(i.subtotal)}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        {/* Right: Total & Action Box */}
-        <div className="md:col-span-5 rounded-3xl border border-neutral-800 bg-neutral-900/70 p-6 space-y-6">
-          <h2 className="text-sm font-black uppercase tracking-wider text-white">
-            Order Summary
-          </h2>
-
-          <div className="space-y-2.5 border-b border-neutral-800 pb-4 text-xs">
-            <div className="flex items-center justify-between text-neutral-400">
-              <span>Subtotal</span>
-              <span className="font-mono text-white">
-                ${subtotal.toFixed(2)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-neutral-400">
-              <span>Fees</span>
-              <span className="font-mono text-white">$0.00</span>
-            </div>
-          </div>
-
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-              Total
-            </span>
-            <span className="text-2xl font-mono font-extrabold text-white">
-              ${subtotal.toFixed(2)}
-            </span>
+        {/* Summary */}
+        <aside className="border border-white/10 bg-white/[0.03] p-6">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-400">Order summary</h2>
+          <ul className="mt-4 space-y-2 border-b border-white/10 pb-4 text-[13px]">
+            {reservation.items.map((i) => (
+              <li key={i.ticketTierId || i.name} className="flex justify-between gap-3 text-neutral-300">
+                <span>
+                  {i.name} × {i.quantity}
+                </span>
+                <span className="tabular-nums text-white">{formatMoney(i.subtotal)}</span>
+              </li>
+            ))}
+            <li className="flex justify-between text-neutral-500">
+              <span>Booking fee</span>
+              <span>None</span>
+            </li>
+          </ul>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-[13px] font-semibold text-neutral-300">Total</span>
+            <span className="font-serif text-4xl leading-none text-white">{formatMoney(reservation.total)}</span>
           </div>
 
           {checkoutError && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-950/40 p-3.5 text-xs text-rose-300">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div role="alert" className="mt-5 flex items-start gap-2.5 border border-[#E8202A]/40 bg-[#1a0b0c] p-3.5 text-[13px] text-neutral-100">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff4d55]" />
               <span>{checkoutError}</span>
             </div>
           )}
 
           {isExpired ? (
-            <button
-              type="button"
-              onClick={() =>
-                reservation.eventId
-                  ? navigate(`/events/${reservation.eventId}`)
-                  : navigate("/events")
-              }
-              className="w-full rounded-2xl bg-white py-3.5 text-xs font-extrabold uppercase tracking-wider text-black hover:bg-neutral-200 transition-colors cursor-pointer"
+            <Link
+              to={eventLink}
+              className="mt-6 block w-full bg-white py-4 text-center text-[14px] font-bold text-black transition hover:bg-[#E8202A] hover:text-white"
             >
-              Re-select Tickets
-            </button>
+              Choose tickets again
+            </Link>
           ) : (
             <button
               type="button"
               disabled={isSubmitting}
-              onClick={handleCompleteCheckout}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-white py-3.5 text-xs font-extrabold uppercase tracking-wider text-black hover:bg-neutral-200 transition-colors disabled:opacity-50 cursor-pointer"
+              onClick={handlePay}
+              className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 bg-[#E8202A] py-4 text-[14px] font-bold text-white transition hover:bg-[#ff2f39] disabled:opacity-60"
             >
-              <Lock className="h-3.5 w-3.5" />
-              <span>
-                {isSubmitting ? "Processing..." : "Complete Reservation"}
-              </span>
+              <Lock className="h-4 w-4" />
+              {isSubmitting
+                ? "Processing…"
+                : reservation.total === 0
+                  ? "Confirm free tickets"
+                  : `Pay ${formatMoney(reservation.total)}`}
             </button>
           )}
-        </div>
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-500">
+            {reservation.total === 0 ? "No payment needed." : "Secure payment by Stripe. You'll come back here when it's done."}
+          </p>
+        </aside>
       </div>
-    </motion.div>
+    </div>
   );
 };
 

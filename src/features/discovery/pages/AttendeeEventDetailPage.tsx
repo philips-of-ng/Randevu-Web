@@ -1,537 +1,467 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft,
-  Calendar,
-  MapPin,
-  Share2,
-  CheckCircle2,
-  AlertCircle,
-  X,
-} from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import { AlertCircle, ArrowLeft, Check, CalendarPlus, MapPin, Minus, Plus, Share2, X } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
 import { getTierSaleStatus, normalizeBackendEvent, type SaleStatus } from "../utils/normalizeEvent";
+import {
+  formatEventPlace,
+  formatMoney,
+  formatPriceFrom,
+  getEventEnd,
+  getEventStart,
+  relativeDayLabel,
+} from "../utils/publicEvents";
+import { useCatalog } from "../hooks/useCatalog";
+import { downloadIcs } from "../lib/calendar";
+import PosterCard from "../components/ui/PosterCard";
+import Rail from "../components/ui/Rail";
 
-interface TicketTier {
+interface Tier {
   id: string;
   title: string;
   price: number;
   quantity: number;
-  benefits?: string[];
+  benefits: string[];
+  description?: string;
+  maxPerOrder?: number;
   salesStart?: string;
   salesEnd?: string;
 }
 
-function saleNote(status: SaleStatus): string {
-  if (status.state === "upcoming" && status.opensAt) {
-    return `on sale ${status.opensAt.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
-  }
-  if (status.state === "ended") return "sales ended";
-  if (status.state === "sold-out") return "sold out";
-  return "";
-}
+/** The API allows up to 10 per tier per reservation, and the tier's own per-order cap. */
+const maxFor = (tier: Tier) => Math.max(0, Math.min(tier.maxPerOrder ?? 5, tier.quantity, 10));
 
-interface PublicEventDetail {
-  id: string;
-  title: string;
-  description: string;
-  eventType: string;
-  flyerUrl?: string;
-  location?: {
-    streetAddress: string;
-    city: string;
-    stateCountry: string;
-    isVirtual: boolean;
-  };
-  schedule?: {
-    startDate: string;
-    endDate: string;
-    type: string;
-  };
-  tiers?: TicketTier[];
-  ticketSalesStart?: string;
-  ticketSalesEnd?: string;
-  organizer?: {
-    name?: string;
-    email?: string;
-  };
+const fmtDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const fmtTime = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+function statusLine(status: SaleStatus, tier: Tier) {
+  if (status.state === "sold-out") return { text: "Sold out", tone: "text-neutral-500" };
+  if (status.state === "ended") return { text: "Sales ended", tone: "text-neutral-500" };
+  if (status.state === "upcoming" && status.opensAt) {
+    return {
+      text: `On sale ${status.opensAt.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`,
+      tone: "text-amber-300",
+    };
+  }
+  if (tier.quantity > 0 && tier.quantity <= 20) return { text: `Only ${tier.quantity} left`, tone: "text-[#ff4d55]" };
+  return { text: "Available", tone: "text-emerald-400" };
 }
 
 export const AttendeeEventDetailPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
+  const { events: catalog } = useCatalog();
 
-  const [event, setEvent] = useState<PublicEventDetail | null>(null);
-  const [allEvents, setAllEvents] = useState<PublicEventDetail[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: event, isLoading, isError } = useQuery({
+    queryKey: ["event", eventId],
+    enabled: Boolean(eventId),
+    queryFn: async () => {
+      const res = await apiClient.get(`/events/${encodeURIComponent(eventId!)}`);
+      return normalizeBackendEvent(res.data?.data || res.data?.event || res.data);
+    },
+  });
+
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [reserving, setReserving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shared, setShared] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
-  const [selectedTierId, setSelectedTierId] = useState<string | null>(null);
-  const [quantity] = useState(1);
-  const [isReserving, setIsReserving] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
+  const tiers: Tier[] = event?.tiers || [];
 
-  // Toast state for sleek non-blocking error feedback
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showErrorToast = (msg: string) => {
-    setToastMessage(msg);
-  };
+  // Pre-select one ticket of the first tier on sale, so the buy bar is ready to go.
+  useEffect(() => {
+    if (!event) return;
+    setQty(() => {
+      const first = tiers.find((t) => getTierSaleStatus(t, event).state === "on-sale" && maxFor(t) > 0);
+      return first ? { [first.id]: 1 } : {};
+    });
+    setError(null);
+  }, [event?.id]);
 
   useEffect(() => {
-    if (!toastMessage) return;
-    const timer = setTimeout(() => setToastMessage(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toastMessage]);
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 7000);
+    return () => clearTimeout(t);
+  }, [error]);
 
-  useEffect(() => {
-    if (!eventId) return;
-    let cancelled = false;
+  const selection = tiers.filter((t) => (qty[t.id] || 0) > 0);
+  const totalQty = selection.reduce((n, t) => n + qty[t.id], 0);
+  const total = selection.reduce((sum, t) => sum + qty[t.id] * t.price, 0);
 
-    const fetchEventDetails = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        const [eventRes, listRes] = await Promise.all([
-          apiClient.get(`/events/${eventId}`),
-          apiClient.get("/events").catch(() => ({ data: [] })),
-        ]);
-
-        if (cancelled) return;
-
-        const formattedEvent = normalizeBackendEvent(
-          eventRes.data?.data || eventRes.data?.event || eventRes.data,
-        );
-        setEvent(formattedEvent);
-
-        if (formattedEvent.tiers?.length > 0) {
-          // Prefer a tier that can be bought right now (e.g. skip an ended early-bird).
-          const buyable = formattedEvent.tiers.find(
-            (t: TicketTier) => getTierSaleStatus(t, formattedEvent).state === "on-sale",
-          );
-          setSelectedTierId((buyable || formattedEvent.tiers[0]).id);
-        } else {
-          setSelectedTierId(null);
-        }
-
-        const rawList =
-          listRes.data?.events || listRes.data?.data || listRes.data || [];
-        if (Array.isArray(rawList)) {
-          setAllEvents(rawList.map(normalizeBackendEvent));
-        }
-      } catch (err) {
-        if (cancelled) return;
-        console.error("Failed to fetch event details:", err);
-        setError("Could not load event information.");
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchEventDetails();
-    return () => {
-      cancelled = true;
-    };
-  }, [eventId]);
-
-  const similarEvents = useMemo(() => {
+  const similar = useMemo(() => {
     if (!event) return [];
-    const currentCity = event.location?.city?.toLowerCase() || "";
-    const currentType = event.eventType?.toLowerCase() || "";
-
-    return allEvents
-      .filter((item) => item.id !== event.id)
-      .map((item) => {
-        let score = 0;
-        if (currentType && item.eventType?.toLowerCase() === currentType) {
-          score += 2;
-        }
-        if (currentCity && item.location?.city?.toLowerCase() === currentCity) {
-          score += 1;
-        }
-        return { item, score };
-      })
+    const type = event.eventType?.toLowerCase();
+    const city = event.location?.city?.toLowerCase();
+    return catalog
+      .filter((e) => e.id !== event.id)
+      .map((e) => ({
+        e,
+        score: (type && e.eventType?.toLowerCase() === type ? 2 : 0) + (city && e.location?.city?.toLowerCase() === city ? 1 : 0),
+      }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 8)
-      .map(({ item }) => item);
-  }, [event, allEvents]);
+      .map(({ e }) => e);
+  }, [catalog, event]);
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
-  };
+  const setTierQty = (tier: Tier, next: number) =>
+    setQty((q) => ({ ...q, [tier.id]: Math.max(0, Math.min(maxFor(tier), next)) }));
 
-  const handleStartReservation = async () => {
-    if (!selectedTierId || !eventId) return;
-
+  const handleShare = async () => {
+    const url = window.location.href;
     try {
-      setIsReserving(true);
-      setToastMessage(null);
-
-      const response = await apiClient.post("/reservations", {
-        eventId,
-        items: [
-          {
-            ticketTierId: selectedTierId,
-            quantity,
-          },
-        ],
-      });
-
-      const payload = response.data?.data || response.data;
-      const reservationId =
-        payload?.reservationId ||
-        payload?.id ||
-        payload?._id ||
-        payload?.reservation?.id ||
-        payload?.reservation?._id;
-
-      if (!reservationId) {
-        showErrorToast(
-          "Reservation created, but no reservation ID was returned.",
-        );
+      if (navigator.share) {
+        await navigator.share({ title: event?.title, url });
         return;
       }
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 2000);
+    } catch {
+      /* share sheet dismissed */
+    }
+  };
 
-      navigate(`/checkout?reservationId=${reservationId}`, {
-        state: {
-          reservation: payload,
-          event,
-        },
+  const handleReserve = async () => {
+    if (!event || totalQty === 0 || reserving) return;
+    setReserving(true);
+    setError(null);
+    try {
+      const res = await apiClient.post("/reservations", {
+        eventId: event.id,
+        items: selection.map((t) => ({ ticketTierId: t.id, quantity: qty[t.id] })),
       });
-    } catch (err: any) {
-      console.error(
-        "Failed to create reservation:",
-        err?.response?.data || err,
-      );
-      // The API client puts the server's message (e.g. the free-ticket limit
-      // per tier, sold out) on err.message.
-      showErrorToast(
-        err?.message ||
-          "Tickets might be sold out or currently locked. Try again.",
-      );
+      const payload = res.data?.data || res.data;
+      const reservationId = payload?.reservationId || payload?.id || payload?.reservation?.id;
+      if (!reservationId) {
+        setError("We couldn't hold those tickets. Please try again.");
+        return;
+      }
+      navigate(`/checkout?reservationId=${encodeURIComponent(reservationId)}`, { state: { reservation: payload, event } });
+    } catch (err) {
+      // The API explains sold-out, sales windows and free-ticket limits in its message.
+      setError(err instanceof Error && err.message ? err.message : "Those tickets couldn't be held. Try again.");
     } finally {
-      setIsReserving(false);
+      setReserving(false);
     }
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[70vh] text-neutral-400 text-xs font-semibold">
-        Loading experience...
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,420px)_1fr]">
+        <div className="aspect-[4/5] animate-pulse bg-neutral-900" />
+        <div className="space-y-4">
+          <div className="h-4 w-32 animate-pulse bg-neutral-900" />
+          <div className="h-14 w-full animate-pulse bg-neutral-900" />
+          <div className="h-14 w-2/3 animate-pulse bg-neutral-900" />
+        </div>
       </div>
     );
   }
 
-  if (error || !event) {
+  if (isError || !event) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] space-y-4 px-4 text-center">
-        <p className="text-rose-500 text-sm font-bold">
-          {error || "Event not found."}
-        </p>
-        <button
-          type="button"
-          onClick={() => navigate("/events")}
-          className="rounded-full bg-white px-5 py-2.5 text-xs font-bold text-black hover:bg-neutral-200 transition-colors cursor-pointer"
-        >
-          Back to Explore
-        </button>
+      <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
+        <p className="font-serif text-3xl text-white">This event has left the building.</p>
+        <p className="mt-2 text-sm text-neutral-400">It may have been removed or the link is wrong.</p>
+        <Link to="/events" className="mt-6 bg-white px-5 py-3 text-[13px] font-bold text-black transition hover:bg-[#E8202A] hover:text-white">
+          Back to Discover
+        </Link>
       </div>
     );
   }
 
-  const lowestPrice = event.tiers?.length
-    ? Math.min(...event.tiers.map((t) => t.price))
-    : 0;
-
-  const selectedTier = event.tiers?.find((t) => t.id === selectedTierId);
-  const selectedStatus = selectedTier ? getTierSaleStatus(selectedTier, event) : null;
-  const canBuy = !selectedStatus || selectedStatus.state === "on-sale";
-  const buyLabel =
-    selectedStatus?.state === "upcoming"
-      ? "Not on sale yet"
-      : selectedStatus?.state === "ended"
-      ? "Sales ended"
-      : selectedStatus?.state === "sold-out"
-      ? "Sold out"
-      : "Buy Now";
+  const start = getEventStart(event);
+  const end = getEventEnd(event);
+  const sameDay = start && end && start.toDateString() === end.toDateString();
+  const venue = event.venue || "";
+  const address = [event.address && event.address !== venue ? event.address : "", event.location?.city].filter(Boolean).join(", ");
+  const isOnline = /^online$/i.test(event.location?.city || "") || event.location?.isVirtual;
+  const mapsQuery = [venue, event.address, event.location?.city].filter(Boolean).join(", ");
+  const longDescription = (event.description || "").length > 600;
+  const onSaleTiers = tiers.filter((t) => getTierSaleStatus(t, event).state === "on-sale");
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="max-w-6xl mx-auto px-4 py-5 sm:py-8 space-y-8 sm:space-y-12 pb-28 text-neutral-200 overflow-x-clip"
-    >
-      {/* Floating Error Toast */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.96 }}
-            transition={{ duration: 0.2 }}
-            className="fixed top-20 right-4 left-4 sm:left-auto sm:right-5 z-50 flex sm:max-w-sm items-start gap-3 rounded-2xl border border-rose-500/30 bg-neutral-950/95 px-4 py-3.5 text-xs text-neutral-100 shadow-2xl backdrop-blur-xl"
+    <div className="pb-40">
+      {/* Header wash */}
+      <div className="relative isolate overflow-hidden">
+        <img src={event.flyerUrl} alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-40 blur-3xl saturate-150" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0b0c]/40 via-[#0b0b0c]/80 to-[#0b0b0c]" />
+
+        <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/events"))}
+            className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-neutral-300 transition hover:text-white"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-            <div className="flex-1 leading-relaxed">{toastMessage}</div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-neutral-400 hover:text-white transition-colors cursor-pointer"
-              aria-label="Dismiss notification"
-            >
+            <ArrowLeft className="h-4 w-4" /> Back
+          </button>
+        </div>
+
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-14 pt-6 sm:px-6 md:grid-cols-[minmax(0,420px)_1fr] lg:gap-16">
+          <div className="md:sticky md:top-24 md:self-start">
+            <img
+              src={event.flyerUrl}
+              alt={`${event.title} flyer`}
+              className="mx-auto aspect-[4/5] w-[78%] max-w-[420px] rounded-[4px] object-cover shadow-[0_40px_80px_-24px_rgba(0,0,0,0.9)] ring-1 ring-white/10 md:w-full"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#ff4d55]">
+              {relativeDayLabel(event)}
+              {event.eventType ? <span className="text-neutral-400"> · {event.eventType}</span> : null}
+            </p>
+            <h1 className="mt-3 break-words font-serif text-[2.6rem] leading-[0.95] tracking-tight text-white sm:text-6xl">{event.title}</h1>
+            {event.organizerName && (
+              <p className="mt-4 text-[14px] text-neutral-400">
+                Presented by <span className="font-semibold text-white">{event.organizerName}</span>
+              </p>
+            )}
+
+            <dl className="mt-8 grid gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2">
+              <div className="bg-[#0f0f10] p-5">
+                <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">When</dt>
+                <dd className="mt-2 text-[15px] text-white">
+                  {start ? fmtDay(start) : "Date to be announced"}
+                  {start && (
+                    <span className="mt-0.5 block text-[13px] text-neutral-400">
+                      {fmtTime(start)}
+                      {end ? ` – ${sameDay ? fmtTime(end) : `${end.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${fmtTime(end)}`}` : ""}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="bg-[#0f0f10] p-5">
+                <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">Where</dt>
+                <dd className="mt-2 text-[15px] text-white">
+                  {isOnline ? "Online event" : venue || formatEventPlace(event)}
+                  {!isOnline && address && <span className="mt-0.5 block text-[13px] text-neutral-400">{address}</span>}
+                  {!isOnline && mapsQuery && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-[#E8202A]"
+                    >
+                      <MapPin className="h-3.5 w-3.5" /> Open in Maps
+                    </a>
+                  )}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex cursor-pointer items-center gap-2 border border-white/15 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:border-white"
+              >
+                {shared ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+                {shared ? "Link copied" : "Share"}
+              </button>
+              {start && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadIcs({
+                      id: event.id,
+                      title: event.title,
+                      start,
+                      end: end && end > start ? end : new Date(start.getTime() + 3 * 3600_000),
+                      location: isOnline ? "Online" : mapsQuery,
+                      description: event.description,
+                      url: window.location.href,
+                    })
+                  }
+                  className="inline-flex cursor-pointer items-center gap-2 border border-white/15 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:border-white"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" /> Add to calendar
+                </button>
+              )}
+            </div>
+
+            {/* Tickets */}
+            <section aria-labelledby="tickets-heading" className="mt-12">
+              <div className="mb-4 flex items-end justify-between">
+                <h2 id="tickets-heading" className="font-serif text-3xl text-white">
+                  Tickets
+                </h2>
+                <span className="text-[12px] text-neutral-500">No booking fees</span>
+              </div>
+
+              {tiers.length === 0 ? (
+                <p className="border border-dashed border-white/10 p-6 text-sm text-neutral-400">Tickets haven't been released yet. Check back soon.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {tiers.map((tier) => {
+                    const status = getTierSaleStatus(tier, event);
+                    const line = statusLine(status, tier);
+                    const buyable = status.state === "on-sale" && maxFor(tier) > 0;
+                    const n = qty[tier.id] || 0;
+                    return (
+                      <li
+                        key={tier.id}
+                        className={`relative grid grid-cols-[1fr_auto] overflow-hidden border transition ${
+                          n > 0 ? "border-white bg-white/[0.06]" : "border-white/10 bg-white/[0.02]"
+                        } ${buyable ? "" : "opacity-60"}`}
+                      >
+                        <div className="min-w-0 p-5">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <h3 className="font-serif text-xl text-white">{tier.title}</h3>
+                            <span className={`text-[11px] font-bold uppercase tracking-[0.14em] ${line.tone}`}>{line.text}</span>
+                          </div>
+                          {tier.description && <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-400">{tier.description}</p>}
+                          {tier.benefits?.length > 0 && (
+                            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+                              {tier.benefits.map((b) => (
+                                <li key={b} className="flex items-center gap-1.5 text-[12px] text-neutral-300">
+                                  <Check className="h-3 w-3 text-[#E8202A]" /> {b}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        {/* Stub */}
+                        <div className="relative flex min-w-[132px] flex-col items-end justify-between gap-4 border-l border-dashed border-white/15 p-5">
+                          <span aria-hidden="true" className="absolute -left-[7px] -top-[7px] h-3.5 w-3.5 rounded-full bg-[#0b0b0c]" />
+                          <span aria-hidden="true" className="absolute -bottom-[7px] -left-[7px] h-3.5 w-3.5 rounded-full bg-[#0b0b0c]" />
+                          <span className="font-serif text-2xl text-white">{formatMoney(tier.price)}</span>
+                          {buyable ? (
+                            <div className="flex items-center border border-white/20" role="group" aria-label={`${tier.title} quantity`}>
+                              <button
+                                type="button"
+                                onClick={() => setTierQty(tier, n - 1)}
+                                disabled={n === 0}
+                                aria-label={`Remove one ${tier.title}`}
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:text-neutral-600"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="w-8 text-center text-[14px] font-bold tabular-nums text-white" aria-live="polite">
+                                {n}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setTierQty(tier, n + 1)}
+                                disabled={n >= maxFor(tier)}
+                                aria-label={`Add one ${tier.title}`}
+                                className="flex h-9 w-9 cursor-pointer items-center justify-center text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:text-neutral-600"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[12px] text-neutral-500">Unavailable</span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {onSaleTiers.length > 0 && (
+                <p className="mt-3 text-[12px] text-neutral-500">
+                  Up to {Math.max(...onSaleTiers.map(maxFor))} per ticket type. We hold your tickets for 5 minutes while you check out.
+                </p>
+              )}
+            </section>
+
+            {/* About */}
+            {event.description && (
+              <section aria-labelledby="about-heading" className="mt-14">
+                <h2 id="about-heading" className="font-serif text-3xl text-white">
+                  About
+                </h2>
+                <div
+                  className={`relative mt-4 whitespace-pre-line break-words text-[15px] leading-[1.75] text-neutral-300 ${
+                    longDescription && !expanded ? "max-h-[16rem] overflow-hidden" : ""
+                  }`}
+                >
+                  {event.description}
+                  {longDescription && !expanded && (
+                    <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0b0b0c] to-transparent" />
+                  )}
+                </div>
+                {longDescription && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((v) => !v)}
+                    className="mt-3 cursor-pointer text-[13px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-[#E8202A]"
+                  >
+                    {expanded ? "Show less" : "Read more"}
+                  </button>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {similar.length > 0 && (
+        <div className="mt-6">
+          <Rail label="If you like this" title="You might also like">
+            {similar.map((e) => (
+              <PosterCard key={e.id} event={e} />
+            ))}
+          </Rail>
+        </div>
+      )}
+
+      {/* Error toast */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            role="alert"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="fixed inset-x-4 bottom-28 z-50 mx-auto flex max-w-lg items-start gap-3 border border-[#E8202A]/50 bg-[#1a0b0c] px-4 py-3.5 text-[13px] text-white shadow-2xl"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff4d55]" />
+            <p className="flex-1 leading-relaxed">{error}</p>
+            <button type="button" onClick={() => setError(null)} aria-label="Dismiss" className="cursor-pointer text-neutral-400 hover:text-white">
               <X className="h-4 w-4" />
             </button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Back Button */}
-      <div>
-        <button
-          type="button"
-          onClick={() => navigate("/events")}
-          className="inline-flex items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-neutral-700 hover:text-white transition-all cursor-pointer"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back</span>
-        </button>
-      </div>
-
-      {/* Main Immersive Layout Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-start">
-        {/* Left Column: Flyer & Share Option */}
-        <div className="lg:col-span-5 space-y-3.5 lg:sticky lg:top-24 min-w-0">
-          <div className="aspect-[4/3] sm:aspect-[3/4] w-full overflow-hidden rounded-3xl border border-neutral-800/80 bg-neutral-950 shadow-2xl">
-            {event.flyerUrl ? (
-              <img
-                src={event.flyerUrl}
-                alt={event.title}
-                className="h-full w-full object-cover"
-              />
+      {/* Buy bar */}
+      <div
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0b0b0c]/95 backdrop-blur-xl"
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+          <div className="min-w-0">
+            {totalQty > 0 ? (
+              <>
+                <p className="font-serif text-2xl leading-none text-white">{formatMoney(total)}</p>
+                <p className="mt-1 truncate text-[12px] text-neutral-400">
+                  {totalQty} {totalQty === 1 ? "ticket" : "tickets"} · {selection.map((t) => `${qty[t.id]}× ${t.title}`).join(", ")}
+                </p>
+              </>
             ) : (
-              <div className="flex items-center justify-center h-full text-neutral-600 text-xs">
-                No Flyer
-              </div>
+              <>
+                <p className="font-serif text-2xl leading-none text-white">{formatPriceFrom(event)}</p>
+                <p className="mt-1 text-[12px] text-neutral-400">{onSaleTiers.length ? "Choose your tickets" : "Not on sale right now"}</p>
+              </>
             )}
           </div>
-
           <button
             type="button"
-            onClick={handleCopyLink}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900/60 py-3 text-xs font-semibold text-neutral-300 hover:bg-neutral-800 transition-colors cursor-pointer"
+            onClick={totalQty > 0 ? handleReserve : () => document.getElementById("tickets-heading")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            disabled={reserving || onSaleTiers.length === 0}
+            className="shrink-0 cursor-pointer bg-[#E8202A] px-7 py-3.5 text-[14px] font-bold text-white transition hover:bg-[#ff2f39] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500"
           >
-            {copiedLink ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-            ) : (
-              <Share2 className="h-4 w-4 text-neutral-400" />
-            )}
-            <span>
-              {copiedLink ? "Link Copied to Clipboard" : "Share Event"}
-            </span>
+            {reserving ? "Holding tickets…" : totalQty > 0 ? (total === 0 ? "Get free tickets" : "Checkout") : onSaleTiers.length ? "Select tickets" : "Unavailable"}
           </button>
         </div>
-
-        {/* Right Column: Title, Metadata, Pricing Box, and Story */}
-        <div className="lg:col-span-7 space-y-6 sm:space-y-8 min-w-0">
-          {/* Header Title & Date / Venue */}
-          <div className="space-y-3 border-b border-neutral-800/80 pb-5 sm:pb-6">
-            <h1 className="font-serif text-2xl sm:text-4xl font-normal leading-[1.15] tracking-tight text-white break-words">
-              {event.title}
-            </h1>
-
-            <div className="space-y-1.5 font-sans text-xs sm:text-sm font-normal tracking-wide">
-              <div className="flex items-center gap-2 text-rose-500">
-                <Calendar className="h-4 w-4 shrink-0" />
-                <span>
-                  {event.schedule?.startDate
-                    ? new Date(event.schedule.startDate).toLocaleString(
-                        "en-US",
-                        {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        },
-                      )
-                    : "Date TBA"}
-                </span>
-              </div>
-              <div className="flex items-start gap-2 text-neutral-400">
-                <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-                <span className="break-words">
-                  {event.location?.city || "Virtual Venue"}
-                  {event.location?.streetAddress
-                    ? `, ${event.location.streetAddress}`
-                    : ""}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Buy Box Card */}
-          <div className="rounded-3xl border border-neutral-800 bg-neutral-900/60 p-4 sm:p-6 backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xl">
-            <div className="shrink-0">
-              <p className="text-xs text-neutral-400">Starting at</p>
-              <p className="text-xl sm:text-2xl font-sans font-semibold tabular-nums text-white">
-                ${lowestPrice.toFixed(2)}
-              </p>
-            </div>
-
-            {/* Quick Tier Selector Dropdown */}
-            <div className="w-full sm:flex-1 sm:max-w-xs min-w-0">
-              <select
-                value={selectedTierId || ""}
-                onChange={(e) => setSelectedTierId(e.target.value)}
-                className="w-full rounded-2xl border border-neutral-800 bg-neutral-950 px-3.5 py-3 text-xs font-medium text-white outline-none focus:border-neutral-600 cursor-pointer truncate"
-              >
-                {event.tiers?.map((tier) => {
-                  const note = saleNote(getTierSaleStatus(tier, event));
-                  return (
-                    <option key={tier.id} value={tier.id}>
-                      {tier.title} — ${tier.price} ({note || `${tier.quantity} left`})
-                    </option>
-                  );
-                })}
-              </select>
-              {selectedStatus?.state === "upcoming" && (
-                <p className="mt-1.5 text-[11px] text-amber-300">
-                  Tickets go on sale {saleNote(selectedStatus).replace("on sale ", "")}.
-                </p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              disabled={!selectedTierId || isReserving || !canBuy}
-              onClick={handleStartReservation}
-              className="w-full sm:w-auto shrink-0 rounded-2xl bg-cyan-500 px-6 py-3 text-xs font-semibold tracking-wide text-black hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer shadow-lg shadow-cyan-500/20"
-            >
-              {isReserving ? "Locking..." : buyLabel}
-            </button>
-          </div>
-
-          {/* About / Narrative Section */}
-          <div className="space-y-3 pt-1">
-            <h3 className="font-serif text-lg font-normal tracking-tight text-white">
-              About
-            </h3>
-            <div className="text-xs sm:text-sm font-normal leading-relaxed tracking-wide text-neutral-300 space-y-4 whitespace-pre-line break-words">
-              {event.description}
-            </div>
-          </div>
-
-          {/* Detailed Event Specifications Footer */}
-          <div className="space-y-3 pt-6 border-t border-neutral-800/80 text-xs">
-            <h4 className="font-sans font-semibold text-neutral-400 uppercase tracking-wider text-[11px]">
-              Event Details
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-neutral-400">
-              <div>
-                Category:{" "}
-                <span className="text-white font-medium">
-                  {event.eventType || "Experience"}
-                </span>
-              </div>
-              <div>
-                Schedule Format:{" "}
-                <span className="text-white font-medium">
-                  {event.schedule?.type || "One-time"}
-                </span>
-              </div>
-              <div>
-                Location Type:{" "}
-                <span className="text-white font-medium">
-                  {event.location?.isVirtual
-                    ? "Virtual Stream"
-                    : "Physical Venue"}
-                </span>
-              </div>
-              <div>
-                Organizer:{" "}
-                <span className="text-white font-medium">
-                  {event.organizer?.name || "Verified Creator"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
-
-      {/* Similar Events Sideways Carousel */}
-      {similarEvents.length > 0 && (
-        <section className="space-y-4 pt-6 border-t border-neutral-800/80">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-serif text-xl sm:text-2xl font-normal tracking-tight text-white">
-                Similar events
-              </h2>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                More scenes in {event.eventType || "this category"} and nearby
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {similarEvents.map((sim) => {
-              const simPrice = sim.tiers?.length
-                ? Math.min(...sim.tiers.map((t) => t.price))
-                : 0;
-
-              return (
-                <div
-                  key={sim.id}
-                  onClick={() => navigate(`/events/${sim.id}`)}
-                  className="group w-60 sm:w-64 shrink-0 snap-start rounded-2xl border border-neutral-800/80 bg-neutral-900/40 overflow-hidden hover:border-neutral-700 transition-all cursor-pointer"
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-neutral-950">
-                    {sim.flyerUrl ? (
-                      <img
-                        src={sim.flyerUrl}
-                        alt={sim.title}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-neutral-600">
-                        No Flyer
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] text-neutral-400">
-                      <span className="text-rose-400 font-semibold">
-                        {sim.schedule?.startDate
-                          ? new Date(sim.schedule.startDate).toLocaleDateString(
-                              "en-US",
-                              { month: "short", day: "numeric" },
-                            )
-                          : "TBA"}
-                      </span>
-                      <span className="truncate max-w-[110px]">
-                        {sim.location?.city || "Location TBA"}
-                      </span>
-                    </div>
-                    <h3 className="font-serif text-sm text-white truncate group-hover:text-amber-400 transition-colors">
-                      {sim.title}
-                    </h3>
-                    <p className="font-sans text-xs font-semibold tabular-nums text-neutral-300">
-                      ${simPrice.toFixed(2)}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-    </motion.div>
+    </div>
   );
 };
 

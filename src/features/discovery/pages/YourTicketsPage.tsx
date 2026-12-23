@@ -1,387 +1,342 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
-import {
-  Ticket,
-  Calendar,
-  MapPin,
-  QrCode,
-  X,
-  CheckCircle2,
-  Clock,
-  Sparkles,
-  AlertCircle,
-} from "lucide-react";
-import { apiClient } from "../../../lib/api-client";
+import { ChevronLeft, ChevronRight, RefreshCw, Sun, X } from "lucide-react";
+import { isTicketPast, useMyTickets, type WalletTicket } from "../hooks/useMyTickets";
+import { useCatalog } from "../hooks/useCatalog";
+import PosterCard from "../components/ui/PosterCard";
 
-interface PurchasedTicket {
-  id: string;
-  ticketCode: string;
-  qrPayload: string;
-  tierName: string;
-  status: "VALID" | "USED" | "CHECKED_IN" | "EXPIRED" | "CANCELLED" | string;
-  checkedInAt?: string | null;
+interface EventGroup {
   eventId: string;
-  eventTitle: string;
+  title: string;
   flyerUrl?: string;
-  startDate?: string;
-  locationLabel: string;
+  start: Date | null;
+  place: string;
+  tickets: WalletTicket[];
 }
 
-export const YourTicketsPage: React.FC = () => {
-  const navigate = useNavigate();
+const placeOf = (t: WalletTicket) =>
+  t.isVirtual || /^online$/i.test(t.city || "") ? "Online event" : [t.address, t.city].filter(Boolean).join(", ") || "Venue TBA";
 
-  const [tickets, setTickets] = useState<PurchasedTicket[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"upcoming" | "past">("upcoming");
-  const [selectedTicket, setSelectedTicket] = useState<PurchasedTicket | null>(
-    null,
-  );
+function groupByEvent(tickets: WalletTicket[]): EventGroup[] {
+  const map = new Map<string, EventGroup>();
+  tickets.forEach((t) => {
+    const key = t.eventId || t.eventTitle;
+    let g = map.get(key);
+    if (!g) {
+      const start = t.startDate ? new Date(t.startDate) : null;
+      g = { eventId: t.eventId, title: t.eventTitle, flyerUrl: t.flyerUrl, start: start && !Number.isNaN(start.getTime()) ? start : null, place: placeOf(t), tickets: [] };
+      map.set(key, g);
+    }
+    g.tickets.push(t);
+  });
+  return [...map.values()];
+}
 
-  const normalizeTicket = (raw: any, index: number): PurchasedTicket => {
-    const evt = raw?.event || {};
-    const tier = raw?.ticketTier || raw?.tier || {};
+function countdown(start: Date | null, now = new Date()) {
+  if (!start) return "Date TBA";
+  const ms = start.getTime() - now.getTime();
+  if (ms <= 0) return "Happening now";
+  const days = Math.floor(ms / 86_400_000);
+  if (days >= 2) return `In ${days} days`;
+  if (days === 1) return "Tomorrow";
+  const hours = Math.floor(ms / 3_600_000);
+  return hours >= 1 ? `In ${hours} ${hours === 1 ? "hour" : "hours"}` : "Starting soon";
+}
 
-    const city = evt?.city || evt?.location?.city || raw?.city;
-    const venue =
-      evt?.venue ||
-      evt?.location?.streetAddress ||
-      evt?.address ||
-      raw?.venue;
+const tierSummary = (tickets: WalletTicket[]) => {
+  const counts = new Map<string, number>();
+  tickets.forEach((t) => counts.set(t.tierName, (counts.get(t.tierName) || 0) + 1));
+  return [...counts.entries()].map(([name, n]) => `${n}× ${name}`).join(" · ");
+};
 
-    const locationLabel = city
-      ? venue
-        ? `${city}, ${venue}`
-        : city
-      : evt?.isVirtual || evt?.location?.isVirtual
-        ? "Virtual Event"
-        : "Venue TBA";
+/* ---------- Full-screen pass ---------- */
 
-    const id = raw?.id || raw?._id || `ticket-${index}`;
-    const ticketCode =
-      raw?.ticketCode ||
-      raw?.code ||
-      `RNV-${String(id).slice(0, 6).toUpperCase()}`;
-
-    return {
-      id,
-      ticketCode,
-      qrPayload: raw?.qrPayload || raw?.qrCode || raw?.token || ticketCode,
-      tierName:
-        raw?.tierName ||
-        tier?.name ||
-        tier?.title ||
-        raw?.name ||
-        "General Admission",
-      status: (raw?.status || "VALID").toUpperCase(),
-      checkedInAt: raw?.checkedInAt || null,
-      eventId: raw?.eventId || evt?.id || evt?._id || "",
-      eventTitle: raw?.eventTitle || evt?.title || "Event Experience",
-      flyerUrl: raw?.flyerUrl || evt?.bannerUrl || evt?.flyerUrl,
-      startDate:
-        raw?.startDate ||
-        evt?.startDate ||
-        evt?.schedule?.startDate ||
-        evt?.date,
-      locationLabel,
-    };
-  };
+const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () => void }> = ({ group, startIndex, onClose }) => {
+  const [i, setI] = useState(startIndex);
+  const ticket = group.tickets[i];
+  const total = group.tickets.length;
+  const go = useCallback((d: number) => setI((x) => (x + d + total) % total), [total]);
 
   useEffect(() => {
-    const fetchMyTickets = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        const res = await apiClient.get("/tickets/me");
-        const rawList =
-          res.data?.data?.tickets ||
-          res.data?.data ||
-          res.data?.tickets ||
-          res.data ||
-          [];
-
-        const normalized = Array.isArray(rawList)
-          ? rawList.map(normalizeTicket)
-          : [];
-
-        setTickets(normalized);
-      } catch (err: any) {
-        console.error("Failed to fetch user tickets:", err?.response?.data || err);
-        setError(
-          err?.response?.data?.message || "Could not load your tickets.",
-        );
-      } finally {
-        setIsLoading(false);
-      }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && total > 1) go(1);
+      if (e.key === "ArrowLeft" && total > 1) go(-1);
     };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [go, onClose, total]);
 
-    fetchMyTickets();
-  }, []);
-
-  const filteredTickets = useMemo(() => {
-    const now = Date.now();
-    return tickets.filter((t) => {
-      const eventTime = t.startDate ? new Date(t.startDate).getTime() : NaN;
-      const isUsedOrPast =
-        t.status === "USED" ||
-        t.status === "CHECKED_IN" ||
-        t.status === "EXPIRED" ||
-        (!Number.isNaN(eventTime) && eventTime < now - 6 * 60 * 60 * 1000);
-
-      return activeTab === "past" ? isUsedOrPast : !isUsedOrPast;
-    });
-  }, [tickets, activeTab]);
-
-  if (isLoading) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center text-xs font-semibold text-neutral-400">
-        Loading your passes...
-      </div>
-    );
-  }
+  const stamp = ticket.state === "checked-in" ? "Checked in" : ticket.state === "refunded" ? "Refunded" : null;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="max-w-4xl mx-auto px-4 py-8 pb-32 space-y-8 text-neutral-200"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Ticket for ${group.title}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center overflow-y-auto bg-black/90 px-4 py-8 backdrop-blur-md"
     >
-      {/* Header & Filter Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800/80 pb-6">
-        <div>
-          <h1 className="font-serif text-3xl font-normal tracking-tight text-white">
-            My Tickets
-          </h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            Tap any pass to reveal your scannable entry QR code.
-          </p>
-        </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className="absolute right-4 top-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+      >
+        <X className="h-5 w-5" />
+      </button>
 
-        <div className="inline-flex rounded-2xl border border-neutral-800 bg-neutral-900/70 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab("upcoming")}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === "upcoming"
-                ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white"
-                : "text-neutral-400 hover:text-white"
-            }`}
-          >
-            Upcoming
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("past")}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === "past"
-                ? "bg-gradient-to-r from-[#E8202A] to-[#c9151f] text-white"
-                : "text-neutral-400 hover:text-white"
-            }`}
-          >
-            Past / Used
-          </button>
-        </div>
-      </div>
-
-      {/* Error State */}
-      {error && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-950/40 p-4 text-xs text-rose-300">
-          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Empty State */}
-      {!error && filteredTickets.length === 0 ? (
-        <div className="rounded-3xl border border-neutral-800/80 bg-neutral-900/40 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-neutral-800 bg-neutral-950 text-neutral-400">
-            <Ticket className="h-5 w-5" />
+      <motion.div
+        key={ticket.id}
+        initial={{ y: 16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.25 }}
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-sm overflow-hidden bg-[#f4efe6] text-black shadow-2xl"
+      >
+        <div className="relative h-28 overflow-hidden">
+          {group.flyerUrl && <img src={group.flyerUrl} alt="" className="h-full w-full object-cover" />}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-black/10" />
+          <div className="absolute inset-x-5 bottom-3 text-white">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-white/70">{countdown(group.start)}</p>
+            <h2 className="mt-1 line-clamp-2 font-serif text-2xl leading-tight">{group.title}</h2>
           </div>
-          <div className="space-y-1">
-            <h2 className="text-sm font-bold text-white">
-              {activeTab === "upcoming"
-                ? "No active passes yet"
-                : "No past tickets"}
-            </h2>
-            <p className="text-xs text-neutral-400 max-w-xs mx-auto">
-              {activeTab === "upcoming"
-                ? "Once you reserve and confirm a pass, it will appear here ready for entry."
-                : "Your checked-in and past event passes will show up here."}
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 px-5 pt-4 text-[12px]">
+          <div>
+            <p className="font-bold uppercase tracking-[0.16em] text-black/45">Date</p>
+            <p className="mt-0.5 font-semibold">
+              {group.start ? group.start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : "TBA"}
             </p>
           </div>
-          {activeTab === "upcoming" && (
+          <div>
+            <p className="font-bold uppercase tracking-[0.16em] text-black/45">Time</p>
+            <p className="mt-0.5 font-semibold">
+              {group.start ? group.start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "TBA"}
+            </p>
+          </div>
+          <div className="col-span-2">
+            <p className="font-bold uppercase tracking-[0.16em] text-black/45">Venue</p>
+            <p className="mt-0.5 font-semibold">{group.place}</p>
+          </div>
+        </div>
+
+        <div className="relative mt-5 border-t-2 border-dashed border-black/20 px-5 pb-6 pt-6">
+          <span aria-hidden="true" className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-black" />
+          <span aria-hidden="true" className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-black" />
+
+          <div className="relative mx-auto w-fit bg-white p-3">
+            <QRCodeSVG value={ticket.qrPayload || ticket.ticketCode} size={208} level="M" className={stamp ? "opacity-25" : ""} />
+            {stamp && (
+              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 whitespace-nowrap border-[3px] border-[#E8202A] bg-white/80 px-3 py-1 font-serif text-2xl uppercase text-[#E8202A]">
+                {stamp}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-4 text-center">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#E8202A]">{ticket.tierName}</p>
+            <p className="mt-1 font-mono text-lg font-bold tracking-[0.12em]">{ticket.ticketCode}</p>
+            {ticket.state === "checked-in" && ticket.checkedInAt ? (
+              <p className="mt-1 text-[12px] text-black/60">
+                Checked in{" "}
+                {new Date(ticket.checkedInAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+              </p>
+            ) : ticket.state === "ready" ? (
+              <p className="mt-1 text-[12px] text-black/60">Show this at the door. Staff can also type the code.</p>
+            ) : (
+              <p className="mt-1 text-[12px] text-black/60">This ticket was refunded and can't be used.</p>
+            )}
+          </div>
+        </div>
+      </motion.div>
+
+      <div onClick={(e) => e.stopPropagation()} className="mt-5 flex items-center gap-4 text-white">
+        {total > 1 && (
+          <button type="button" onClick={() => go(-1)} aria-label="Previous ticket" className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+        <p className="text-[13px] font-semibold tabular-nums text-neutral-300">
+          {total > 1 ? `Ticket ${i + 1} of ${total}` : "1 ticket"}
+        </p>
+        {total > 1 && (
+          <button type="button" onClick={() => go(1)} aria-label="Next ticket" className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 hover:bg-white/20">
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+      {ticket.state === "ready" && (
+        <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-neutral-500">
+          <Sun className="h-3.5 w-3.5" /> Turn your screen brightness up for faster scanning
+        </p>
+      )}
+    </motion.div>
+  );
+};
+
+/* ---------- Page ---------- */
+
+export const YourTicketsPage: React.FC = () => {
+  const { data: tickets = [], isLoading, isError, refetch, isFetching } = useMyTickets();
+  const { events: catalog } = useCatalog();
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const [open, setOpen] = useState<{ group: EventGroup; index: number } | null>(null);
+
+  const { upcoming, past } = useMemo(() => {
+    const now = Date.now();
+    const up = groupByEvent(tickets.filter((t) => !isTicketPast(t, now))).sort(
+      (a, b) => (a.start?.getTime() ?? Infinity) - (b.start?.getTime() ?? Infinity),
+    );
+    const done = groupByEvent(tickets.filter((t) => isTicketPast(t, now))).sort(
+      (a, b) => (b.start?.getTime() ?? 0) - (a.start?.getTime() ?? 0),
+    );
+    return { upcoming: up, past: done };
+  }, [tickets]);
+
+  const groups = tab === "upcoming" ? upcoming : past;
+  const picks = catalog.slice(0, 4);
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 pb-16 pt-10 sm:px-6">
+      <h1 className="font-serif text-5xl leading-none text-white sm:text-7xl">Your tickets</h1>
+      <p className="mt-3 text-sm text-neutral-400">
+        {isLoading
+          ? "Fetching your wallet…"
+          : upcoming.length
+            ? `${upcoming.length} upcoming ${upcoming.length === 1 ? "event" : "events"}. Tap one to open your pass.`
+            : "Everything you book lands here, ready for the door."}
+      </p>
+
+      <div role="tablist" aria-label="Ticket groups" className="mt-8 flex gap-8 border-b border-white/10">
+        {(
+          [
+            ["upcoming", "Upcoming", upcoming.length],
+            ["past", "Past", past.length],
+          ] as const
+        ).map(([id, label, n]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`relative cursor-pointer pb-3 text-[14px] font-semibold transition ${
+              tab === id ? "text-white after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-[#E8202A]" : "text-neutral-500 hover:text-white"
+            }`}
+          >
+            {label} <span className="ml-1 text-neutral-500 tabular-nums">{n}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-8">
+        {isLoading ? (
+          <div className="space-y-4">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-40 animate-pulse bg-neutral-900" />
+            ))}
+          </div>
+        ) : isError ? (
+          <div className="border border-white/10 p-8 text-center">
+            <p className="font-serif text-2xl text-white">We couldn't open your wallet.</p>
             <button
               type="button"
-              onClick={() => navigate("/events")}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#E8202A] to-[#c9151f] px-5 py-2.5 text-xs font-bold text-white hover:brightness-110 transition-all cursor-pointer"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="mt-5 inline-flex cursor-pointer items-center gap-2 bg-white px-5 py-3 text-[13px] font-bold text-black transition hover:bg-[#E8202A] hover:text-white disabled:opacity-60"
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Explore Events</span>
+              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Try again
             </button>
-          )}
-        </div>
-      ) : (
-        /* Tickets List */
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredTickets.map((ticket) => {
-            const isValid = ticket.status === "VALID";
-            return (
-              <motion.div
-                key={ticket.id}
-                whileHover={{ y: -2 }}
-                onClick={() => setSelectedTicket(ticket)}
-                className="group relative overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-900/60 p-5 flex flex-col justify-between gap-5 hover:border-neutral-700 transition-all cursor-pointer"
-              >
-                {/* Top: Flyer + Event Info */}
-                <div className="flex gap-4 items-center">
-                  <div className="h-20 w-16 shrink-0 overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950">
-                    {ticket.flyerUrl ? (
-                      <img
-                        src={ticket.flyerUrl}
-                        alt={ticket.eventTitle}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[10px] text-neutral-600">
-                        Pass
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-full border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                        {ticket.tierName}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${
-                          isValid ? "text-emerald-400" : "text-neutral-500"
-                        }`}
-                      >
-                        {isValid ? (
-                          <CheckCircle2 className="h-3 w-3" />
-                        ) : (
-                          <Clock className="h-3 w-3" />
-                        )}
-                        {ticket.status}
-                      </span>
-                    </div>
-
-                    <h3 className="text-base font-bold text-white truncate">
-                      {ticket.eventTitle}
-                    </h3>
-
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                      <Calendar className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                      <span className="truncate">
-                        {ticket.startDate
-                          ? new Date(ticket.startDate).toLocaleString("en-US", {
-                              weekday: "short",
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : "Date TBA"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                      <MapPin className="h-3.5 w-3.5 text-neutral-500 shrink-0" />
-                      <span className="truncate">{ticket.locationLabel}</span>
-                    </div>
+          </div>
+        ) : groups.length === 0 ? (
+          tab === "upcoming" ? (
+            <div>
+              <div className="border border-dashed border-white/15 px-6 py-14 text-center">
+                <p className="font-serif text-4xl text-white">No plans yet.</p>
+                <p className="mt-2 text-sm text-neutral-400">Your next night out is a couple of taps away.</p>
+                <Link
+                  to="/events"
+                  className="mt-6 inline-block bg-[#E8202A] px-6 py-3.5 text-[13px] font-bold text-white transition hover:bg-[#ff2f39]"
+                >
+                  Find something to do
+                </Link>
+              </div>
+              {picks.length > 0 && (
+                <div className="mt-14">
+                  <p className="mb-5 text-[11px] font-bold uppercase tracking-[0.22em] text-[#E8202A]">Coming up soon</p>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
+                    {picks.map((e) => (
+                      <PosterCard key={e.id} event={e} />
+                    ))}
                   </div>
                 </div>
-
-                {/* Perforated Divider + Mini QR Preview */}
-                <div className="border-t border-dashed border-neutral-800 pt-4 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-neutral-500">
-                      Pass Code
-                    </p>
-                    <p className="font-mono text-xs font-bold text-white">
-                      {ticket.ticketCode}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 rounded-2xl bg-white p-2 shadow-md">
-                    <QRCodeSVG value={ticket.qrPayload} size={44} />
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Fullscreen Gate Check-In QR Modal */}
-      <AnimatePresence>
-        {selectedTicket && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSelectedTicket(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 backdrop-blur-md"
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-950 p-6 text-center space-y-6 shadow-2xl"
-            >
-              <button
-                type="button"
-                onClick={() => setSelectedTicket(null)}
-                className="absolute top-4 right-4 rounded-full border border-neutral-800 bg-neutral-900 p-2 text-neutral-400 hover:text-white transition-colors cursor-pointer"
-                aria-label="Close pass modal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-
-              <div className="space-y-1 pt-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/40 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                  <QrCode className="h-3 w-3" />
-                  {selectedTicket.tierName}
-                </span>
-                <h2 className="text-lg font-bold text-white pt-1">
-                  {selectedTicket.eventTitle}
-                </h2>
-                <p className="text-xs text-neutral-400">
-                  {selectedTicket.locationLabel}
-                </p>
-              </div>
-
-              {/* High-Contrast Scannable QR Box */}
-              <div className="mx-auto inline-flex flex-col items-center justify-center rounded-3xl bg-white p-5 shadow-xl">
-                <QRCodeSVG
-                  value={selectedTicket.qrPayload}
-                  size={210}
-                  level="M"
-                />
-              </div>
-
-              <div className="space-y-1 border-t border-neutral-800/80 pt-4">
-                <p className="text-[10px] uppercase tracking-widest text-neutral-500">
-                  Entry Code
-                </p>
-                <p className="font-mono text-base font-extrabold tracking-wider text-white">
-                  {selectedTicket.ticketCode}
-                </p>
-                <p className="text-[11px] text-neutral-400 pt-1">
-                  Present this code at the door for check-in
-                </p>
-              </div>
-            </motion.div>
-          </motion.div>
+              )}
+            </div>
+          ) : (
+            <p className="py-14 text-center text-sm text-neutral-500">Events you've been to will show up here.</p>
+          )
+        ) : (
+          <ul className="space-y-4">
+            {groups.map((g) => {
+              const ready = g.tickets.filter((t) => t.state === "ready").length;
+              return (
+                <li key={g.eventId || g.title}>
+                  <button
+                    type="button"
+                    onClick={() => setOpen({ group: g, index: 0 })}
+                    className={`group grid w-full cursor-pointer grid-cols-[88px_1fr] overflow-hidden border border-white/10 bg-white/[0.03] text-left transition hover:border-white/40 sm:grid-cols-[150px_1fr_auto] ${
+                      tab === "past" ? "opacity-70 hover:opacity-100" : ""
+                    }`}
+                  >
+                    <div className="relative min-h-[132px] bg-neutral-900">
+                      {g.flyerUrl && <img src={g.flyerUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+                    </div>
+                    <div className="min-w-0 p-4 sm:p-5">
+                      <p className={`text-[11px] font-bold uppercase tracking-[0.2em] ${tab === "upcoming" ? "text-[#ff4d55]" : "text-neutral-500"}`}>
+                        {tab === "upcoming" ? countdown(g.start) : g.start ? g.start.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "Past"}
+                      </p>
+                      <h2 className="mt-1.5 line-clamp-2 font-serif text-2xl leading-tight text-white">{g.title}</h2>
+                      <p className="mt-1.5 truncate text-[13px] text-neutral-400">
+                        {g.start ? `${g.start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${g.start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ` : ""}
+                        {g.place}
+                      </p>
+                      <p className="mt-2 truncate text-[12px] text-neutral-500">{tierSummary(g.tickets)}</p>
+                    </div>
+                    <div className="relative col-span-2 flex items-center justify-between gap-3 border-t border-dashed border-white/15 px-4 py-3 sm:col-span-1 sm:min-w-[140px] sm:flex-col sm:justify-center sm:border-l sm:border-t-0 sm:px-5">
+                      <span className="text-center">
+                        <span className="block font-serif text-4xl leading-none text-white">{g.tickets.length}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+                          {g.tickets.length === 1 ? "Ticket" : "Tickets"}
+                        </span>
+                      </span>
+                      <span className="text-[12px] font-bold text-white underline decoration-white/30 underline-offset-4 group-hover:decoration-[#E8202A]">
+                        {ready ? "Show pass" : "View"}
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
+      </div>
+
+      <AnimatePresence>
+        {open && <PassViewer group={open.group} startIndex={open.index} onClose={() => setOpen(null)} />}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 };
 

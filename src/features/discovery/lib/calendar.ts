@@ -1,0 +1,41 @@
+/** Builds an .ics file so attendees can save an event to any calendar app. */
+const icsDate = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const escapeIcs = (s: string) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
+
+export function downloadIcs(opts: {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  location?: string;
+  description?: string;
+  url?: string;
+}) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Randevu//Events//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${opts.id}@randevu`,
+    `DTSTAMP:${icsDate(new Date())}`,
+    `DTSTART:${icsDate(opts.start)}`,
+    `DTEND:${icsDate(opts.end)}`,
+    `SUMMARY:${escapeIcs(opts.title)}`,
+    opts.location ? `LOCATION:${escapeIcs(opts.location)}` : "",
+    opts.description ? `DESCRIPTION:${escapeIcs(opts.description.slice(0, 900))}` : "",
+    opts.url ? `URL:${opts.url}` : "",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].filter(Boolean);
+
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = `${opts.title.replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "event"}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}

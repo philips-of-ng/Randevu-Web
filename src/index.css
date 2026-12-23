@@ -59,3 +59,12 @@ body {
   border: 1px solid rgba(64,64,64,0.45);
   backdrop-filter: blur(14px);
 }
+/* Attendee app: featured-event progress bar */
+@keyframes hero-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee { animation: none; }
+}

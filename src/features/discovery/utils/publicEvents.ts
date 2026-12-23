@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import { normalizeBackendEvent } from "./normalizeEvent";
+import { getTierSaleStatus, normalizeBackendEvent } from "./normalizeEvent";
 
 export type PublicEvent = ReturnType<typeof normalizeBackendEvent>;
 
@@ -112,4 +112,86 @@ export function formatEventPlace(evt: any) {
   const city = evt?.location?.city || evt?.city || "";
   if (/^online$/i.test(city) || evt?.location?.isVirtual) return "Online";
   return city || evt?.venue || evt?.location?.streetAddress || "Location TBA";
+}
+
+/* ---------- Prices ---------- */
+
+/** Tiers someone can still buy (on sale now or opening later); all tiers if none are left. */
+function priceTiers(evt: any): Array<{ price?: number }> {
+  const tiers = evt?.tiers || [];
+  const open = tiers.filter((t: any) => {
+    const state = getTierSaleStatus(t, evt).state;
+    return state === "on-sale" || state === "upcoming";
+  });
+  return open.length ? open : tiers;
+}
+
+export function getLowestPrice(evt: any): number | null {
+  const prices: number[] = priceTiers(evt)
+    .map((t) => Number(t.price))
+    .filter((n) => Number.isFinite(n));
+  return prices.length ? Math.min(...prices) : null;
+}
+
+export const formatMoney = (amount: number) =>
+  amount === 0
+    ? "Free"
+    : `$${amount.toLocaleString(undefined, { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/** "Free", "$25" or "From $15" when tiers differ. Ignores sold-out and ended tiers. */
+export function formatPriceFrom(evt: any): string {
+  const low = getLowestPrice(evt);
+  if (low === null) return "Tickets soon";
+  const high = Math.max(...priceTiers(evt).map((t) => Number(t.price) || 0));
+  if (high === 0) return "Free";
+  return low === high ? formatMoney(low) : `From ${formatMoney(low)}`;
+}
+
+/* ---------- Calendar helpers ---------- */
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+export function isEventToday(evt: any, now = new Date()) {
+  return eventOccursOn(evt, toLocalDayKey(now));
+}
+
+/** Friday through Sunday of the current week (or the coming one, from Monday). */
+export function getWeekendKeys(now = new Date()): string[] {
+  const day = now.getDay(); // 0 Sun … 6 Sat
+  const friday = startOfDay(now);
+  if (day === 0) friday.setDate(friday.getDate() - 2);
+  else if (day === 6) friday.setDate(friday.getDate() - 1);
+  else friday.setDate(friday.getDate() + (5 - day));
+  return [0, 1, 2].map((offset) => {
+    const d = new Date(friday);
+    d.setDate(friday.getDate() + offset);
+    return toLocalDayKey(d);
+  });
+}
+
+export function isEventThisWeekend(evt: any, now = new Date()) {
+  return getWeekendKeys(now).some((key) => key >= toLocalDayKey(now) && eventOccursOn(evt, key));
+}
+
+export function getDateParts(evt: any) {
+  const start = getEventStart(evt);
+  if (!start) return null;
+  return {
+    weekday: start.toLocaleDateString(undefined, { weekday: "short" }),
+    day: start.getDate(),
+    month: start.toLocaleDateString(undefined, { month: "short" }),
+    time: start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+  };
+}
+
+/** "Tonight", "Tomorrow", "Sat 27 Dec". */
+export function relativeDayLabel(evt: any, now = new Date()) {
+  const start = getEventStart(evt);
+  if (!start) return "Date TBA";
+  if (isEventHappeningNow(evt, now)) return "Happening now";
+  const diff = Math.round((startOfDay(start).getTime() - startOfDay(now).getTime()) / 86_400_000);
+  if (diff === 0) return start.getHours() >= 17 ? "Tonight" : "Today";
+  if (diff === 1) return "Tomorrow";
+  if (diff > 1 && diff < 7) return start.toLocaleDateString(undefined, { weekday: "long" });
+  return start.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
