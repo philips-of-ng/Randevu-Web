@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { OnboardingContinueButton } from "../components/ContinueBtn";
 import { useOnboarding } from "@/context/OnboardingContext";
@@ -126,6 +126,17 @@ export const UsernameStepPage: React.FC = () => {
           onClick={handleContinue}
           disabled={!username.trim()}
         />
+        <p className="mt-4 text-center text-[12px] leading-relaxed text-neutral-500">
+          By creating an account you agree to our{" "}
+          <Link to="/terms" target="_blank" className="text-neutral-300 underline underline-offset-2 hover:text-white">
+            Terms of Service
+          </Link>{" "}
+          and{" "}
+          <Link to="/privacy" target="_blank" className="text-neutral-300 underline underline-offset-2 hover:text-white">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </motion.footer>
     </motion.div>
   );

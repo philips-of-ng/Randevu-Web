@@ -7,6 +7,7 @@ import BirthdayInput from "@/components/BirthdayInput";
 import LocationButton from "@/components/LocationButton";
 import SocialLinksEditor from "@/components/SocialLinksEditor";
 import DeleteAccount from "@/components/DeleteAccount";
+import SmsOptIn from "@/components/SmsOptIn";
 import { formatBirthday, parseStoredBirthday, validateBirthday, type BirthdayParts } from "@/lib/dates";
 import { parseLatLng, toLatLngString, useUserLocation } from "@/lib/location";
 import { getFollowing } from "@/features/hosts/api";
@@ -409,6 +410,20 @@ export const YourProfilePage: React.FC = () => {
           />
           <Row label="Password" value={<ChangePasswordForm />} />
         </dl>
+      </section>
+
+      {/* Notifications */}
+      <section className="mt-14" id="notifications">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-3xl text-white">Notifications</h2>
+            <p className="mt-1 text-[13px] text-neutral-400">Choose how we reach you about your tickets and events.</p>
+          </div>
+          <Link to="/notifications" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-neutral-300 hover:text-white">
+            Email settings <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <SmsOptIn />
       </section>
 
       {/* Social links */}

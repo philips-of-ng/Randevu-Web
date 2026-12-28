@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { SmsConsentText } from "@/components/SmsOptIn";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, Check, Lock } from "lucide-react";
@@ -27,12 +28,12 @@ function loadBuyer(): BuyerDetails {
   try {
     const saved = JSON.parse(localStorage.getItem(BUYER_KEY) || "null");
     if (saved && typeof saved.email === "string") {
-      return { fullName: saved.fullName || "", email: saved.email, confirmEmail: saved.email, phoneNumber: saved.phoneNumber || "", smsOptIn: saved.smsOptIn !== false };
+      return { fullName: saved.fullName || "", email: saved.email, confirmEmail: saved.email, phoneNumber: saved.phoneNumber || "", smsOptIn: saved.smsOptIn === true };
     }
   } catch {
     /* ignore */
   }
-  return { fullName: "", email: "", confirmEmail: "", phoneNumber: "", smsOptIn: true };
+  return { fullName: "", email: "", confirmEmail: "", phoneNumber: "", smsOptIn: false };
 }
 
 function validateBuyer(b: BuyerDetails): Partial<Record<keyof BuyerDetails, string>> {
@@ -469,9 +470,9 @@ export const CheckoutPage: React.FC = () => {
                   <input type="tel" inputMode="tel" value={buyer.phoneNumber} onChange={(e) => setBuyerField("phoneNumber", e.target.value)} autoComplete="tel" maxLength={20} placeholder="+14155550123" className={inputCls(buyerErrors.phoneNumber)} />
                 </BuyerField>
                 {smsEnabled && buyer.phoneNumber.trim() && (
-                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] text-neutral-300">
-                    <input type="checkbox" checked={buyer.smsOptIn} onChange={(e) => setBuyerField("smsOptIn", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#E8202A]" />
-                    Text me my ticket link and order confirmation
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-neutral-400">
+                    <input type="checkbox" checked={buyer.smsOptIn} onChange={(e) => setBuyerField("smsOptIn", e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E8202A]" />
+                    <SmsConsentText />
                   </label>
                 )}
               </div>

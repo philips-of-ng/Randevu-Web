@@ -84,9 +84,12 @@ const FindTicketsPage = lazyPage(() => import("./features/guest/pages/FindTicket
 const HostProfilePage = lazyPage(() => import("./features/hosts/pages/HostProfilePage"));
 const PublicProfilePage = lazyPage(() => import("./features/hosts/pages/PublicProfilePage"));
 const HelpCenterPage = lazyPage(() => import("./features/support/pages/HelpCenterPage"));
+const TermsPage = lazyPage(() => import("./features/legal/LegalPages").then((m) => ({ default: m.TermsPage })));
+const PrivacyPage = lazyPage(() => import("./features/legal/LegalPages").then((m) => ({ default: m.PrivacyPage })));
 const ContactSupportPage = lazyPage(() => import("./features/support/pages/ContactSupportPage"));
 const SupportRequestsPage = lazyPage(() => import("./features/support/pages/SupportRequestsPage"));
 const MessagesPage = lazyPage(() => import("./features/messages/pages/MessagesPage"));
+const NotificationsPage = lazyPage(() => import("./features/notifications/pages/NotificationsPage"));
 import {
   getDefaultRouteForUser,
   getPostLoginRoute,
@@ -268,6 +271,8 @@ export const App: React.FC = () => {
               <Route path="/hosts/:hostId" element={<HostProfilePage />} />
               <Route path="/u/:username" element={<PublicProfilePage />} />
               <Route path="/help" element={<HelpCenterPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/help/contact" element={<ContactSupportPage />} />
               <Route path="/tickets/find" element={<FindTicketsPage />} />
               <Route path="/t/:token" element={<GuestTicketsPage />} />
@@ -287,6 +292,7 @@ export const App: React.FC = () => {
                 <Route path="/messages" element={<MessagesPage />} />
                 <Route path="/messages/:conversationId" element={<MessagesPage />} />
                 <Route path="/help/requests" element={<SupportRequestsPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
               </Route>
             </Route>
 

@@ -134,7 +134,12 @@ export const Footer: React.FC = () => {
           transition={{ duration: 0.6, delay: 0.2, ease: 'easeOut' }}
           className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-neutral-900 pt-8 text-xs text-neutral-500 sm:flex-row"
         >
-          <p>© {currentYear} Randevu Technologies Inc. All rights reserved.</p>
+          <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-5">
+            <p>© {currentYear} Randevu Technologies Inc. All rights reserved.</p>
+            <Link to="/terms" className="hover:text-white">Terms</Link>
+            <Link to="/privacy" className="hover:text-white">Privacy</Link>
+            <Link to="/terms#sms" className="hover:text-white">SMS Terms</Link>
+          </div>
 
           <div className="flex items-center gap-5">
             <motion.a

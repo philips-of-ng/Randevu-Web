@@ -1,12 +1,13 @@
 import React, { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { Compass, LayoutDashboard, LifeBuoy, LogIn, MessageCircle, Ticket, User, type LucideIcon } from "lucide-react";
+import { Bell, Compass, LayoutDashboard, LifeBuoy, LogIn, MessageCircle, Ticket, User, type LucideIcon } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
 import Logo from "@/components/ui/Logo";
 import Avatar from "@/components/ui/Avatar";
 import { getDefaultRouteForUser, normalizeRole } from "@/lib/auth-routing";
 import { useUnreadMessages } from "@/features/messages/api";
+import { useUnreadNotifications } from "@/features/notifications/api";
 
 export { Avatar };
 
@@ -37,6 +38,7 @@ export const AttendeeLayout: React.FC = () => {
   const reduceMotion = useReducedMotion();
   const { user } = useAuth();
   const unread = useUnreadMessages();
+  const unreadNotifications = useUnreadNotifications();
   const role = user ? normalizeRole(user.role) : null;
   const isAttendee = role === "ATTENDEE";
   const displayName = user?.fullName || user?.username || user?.email || "";
@@ -109,6 +111,17 @@ export const AttendeeLayout: React.FC = () => {
           </nav>
 
           {isAttendee ? (
+            <div className="flex items-center gap-1.5 sm:gap-3">
+            <NavLink
+              to="/notifications"
+              aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : "Notifications"}
+              className={({ isActive }) =>
+                `relative flex h-9 w-9 items-center justify-center rounded-full transition ${isActive ? "bg-white/10 text-white" : "text-neutral-300 hover:bg-white/5 hover:text-white"}`
+              }
+            >
+              <Bell className="h-[18px] w-[18px]" />
+              <Badge n={unreadNotifications} className="absolute -right-1 -top-1" />
+            </NavLink>
             <NavLink
               to="/profile"
               className={({ isActive }) =>
@@ -121,6 +134,7 @@ export const AttendeeLayout: React.FC = () => {
                 {user?.fullName?.split(" ")[0] || "Profile"}
               </span>
             </NavLink>
+            </div>
           ) : user ? (
             <Link
               to={getDefaultRouteForUser(user)}

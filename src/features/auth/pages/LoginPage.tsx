@@ -57,8 +57,8 @@ export const LoginPage: React.FC = () => {
     <div className="flex min-h-[100dvh] w-full bg-black text-white antialiased">
       <aside className="relative hidden w-1/2 overflow-hidden border-r border-neutral-900 lg:block lg:min-h-[100dvh]">
         <img
-          src={images.peoplePartying}
-          alt="People partying at Randevu event"
+          src={images.authPanel}
+          alt="People dancing at a party"
           className="h-full w-full object-cover object-center brightness-[0.7]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/50" />

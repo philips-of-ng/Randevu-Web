@@ -32,7 +32,8 @@ export const HeroCard: React.FC<HeroCardProps> = ({
         src={imageSrc}
         alt={altText}
         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
-        loading="lazy"
+        loading="eager"
+        decoding="async"
       />
 
       {/* Subtle overlay gradient */}
