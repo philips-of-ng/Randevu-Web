@@ -8,6 +8,7 @@ import Avatar from "@/components/ui/Avatar";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 import SocialLinksEditor from "@/components/SocialLinksEditor";
 import DeleteAccount from "@/components/DeleteAccount";
+import SmsOptIn from "@/components/SmsOptIn";
 import HostProfileForm from "./settings/HostProfileForm";
 
 /** Same rule as PATCH /auth/me. */
@@ -261,6 +262,10 @@ export const SettingsPage: React.FC = () => {
               await refetchUser();
             }}
           />
+        </Row>
+
+        <Row title="Text messages" hint="Optional texts about your orders and events. We text the phone number above.">
+          <SmsOptIn />
         </Row>
 
         <Row title="Password" hint="Changing it signs you out on every other device.">

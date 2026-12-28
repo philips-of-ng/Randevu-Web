@@ -47,6 +47,9 @@ export interface User {
   website?: string | null;
   /** Email me when a host I follow posts a new event (default on). */
   emailNewEvents?: boolean;
+  /** Agreed to SMS notifications (off until the user ticks the box). */
+  smsOptIn?: boolean;
+  smsOptInAt?: string | null;
   countryCode?: string | null;
   location?: string | null;
   role: "ATTENDEE" | "ORGANIZER" | "SCANNER" | "ADMIN" | string;
