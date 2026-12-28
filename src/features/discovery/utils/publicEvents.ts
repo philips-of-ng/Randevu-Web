@@ -28,10 +28,18 @@ export async function fetchPublicEvents(
       signal,
     });
     const body = res.data;
-    const rows = Array.isArray(body?.data) ? body.data : Array.isArray(body?.events) ? body.events : Array.isArray(body) ? body : [];
+    const rows = Array.isArray(body?.data)
+      ? body.data
+      : Array.isArray(body?.data?.events)
+        ? body.data.events
+        : Array.isArray(body?.events)
+          ? body.events
+          : Array.isArray(body)
+            ? body
+            : [];
     events.push(...rows.map(normalizeBackendEvent));
 
-    const totalPages = Number(body?.pagination?.totalPages) || 1;
+    const totalPages = Number(body?.pagination?.totalPages ?? body?.data?.pagination?.totalPages) || 1;
     if (page >= totalPages || rows.length < PAGE_SIZE) break;
   }
 

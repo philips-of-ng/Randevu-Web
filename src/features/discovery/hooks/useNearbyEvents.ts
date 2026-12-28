@@ -31,7 +31,14 @@ export function useNearbyEvents(location: StoredLocation | null, radiusKm: numbe
     queryFn: async ({ signal }) => {
       const res = await apiClient.get("/events", { params: { lat, lng, radiusKm, limit: 50 }, signal });
       const body = res.data;
-      const rows: any[] = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+      // { data: { events, pagination } }; older shapes sent the array directly.
+      const rows: any[] = Array.isArray(body?.data?.events)
+        ? body.data.events
+        : Array.isArray(body?.data)
+          ? body.data
+          : Array.isArray(body)
+            ? body
+            : [];
       return rows.map(normalizeBackendEvent);
     },
   });
@@ -41,10 +48,14 @@ export function useNearbyEvents(location: StoredLocation | null, radiusKm: numbe
     const here = { lat, lng };
     const now = new Date();
 
+    const mapped = catalog.filter((e) => typeof e.latitude === "number" && typeof e.longitude === "number");
+
     // The API honoured the location if it sent distances back.
     const fromApi = (remote.data || []).filter((e) => typeof e.distanceKm === "number" && !isEventOver(e, now));
-    // An API that ignores lat/lng returns the whole catalog without distances, never an empty list.
-    if (fromApi.length || (remote.isSuccess && remote.data?.length === 0)) {
+    // An empty answer means "nothing nearby" only once venues have coordinates; before the
+    // API's geocoder is set up no event has any, and the page explains that instead.
+    const emptyButMapped = remote.isSuccess && remote.data?.length === 0 && mapped.length > 0;
+    if (fromApi.length || emptyButMapped) {
       return {
         events: fromApi.filter((e) => (e.distanceKm as number) <= radiusKm).sort((a, b) => (a.distanceKm as number) - (b.distanceKm as number)),
         supported: true,
@@ -52,7 +63,6 @@ export function useNearbyEvents(location: StoredLocation | null, radiusKm: numbe
       };
     }
 
-    const mapped = catalog.filter((e) => typeof e.latitude === "number" && typeof e.longitude === "number");
     if (!mapped.length) return { events: [], supported: false, isLoading: remote.isLoading };
 
     const events = mapped
