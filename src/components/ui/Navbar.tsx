@@ -16,6 +16,13 @@ export const Navbar: React.FC = () => {
         />
 
         <div className="hidden md:flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/events')}
+            className="cursor-pointer px-3 py-2 text-sm font-semibold text-neutral-300 transition-colors hover:text-white"
+          >
+            Browse events
+          </button>
           <DarkOutlineButton
             label="Log in"
             icon={
@@ -50,6 +57,11 @@ export const Navbar: React.FC = () => {
 
       {isOpen && (
         <div className="md:hidden mt-3 pt-3 border-t border-neutral-800 flex flex-col gap-2.5">
+          <DarkOutlineButton
+            label="Browse events"
+            className="w-full justify-center py-2.5"
+            onClick={() => { navigate('/events'); setIsOpen(false); }}
+          />
           <DarkOutlineButton
             label="Log in"
             className="w-full justify-center py-2.5"

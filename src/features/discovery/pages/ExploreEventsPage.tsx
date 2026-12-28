@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
-import { CalendarDays, MapPin, RefreshCw, Search, X } from "lucide-react";
+import { CalendarDays, LocateFixed, MapPin, RefreshCw, Search, X } from "lucide-react";
+import { useUserLocation, LocationError, requestBrowserLocation } from "@/lib/location";
+import { RADIUS_OPTIONS, useNearbyEvents } from "../hooks/useNearbyEvents";
 import { useAuth } from "../../../context/AuthContext";
 import { useCatalog } from "../hooks/useCatalog";
 import FeaturedHero from "../components/ui/FeaturedHero";
@@ -71,6 +73,33 @@ export const ExploreEventsPage: React.FC = () => {
   const [place, setPlace] = useState("");
   const [category, setCategory] = useState("All");
   const [lineupCount, setLineupCount] = useState(LINEUP_PAGE);
+  const { location: myLocation, clear: clearLocation } = useUserLocation();
+  const [nearMe, setNearMe] = useState(false);
+  const [radius, setRadius] = useState<number>(50);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const nearby = useNearbyEvents(myLocation, radius, events);
+
+  const turnOnNearMe = async () => {
+    setLocationError(null);
+    if (nearMe) {
+      setNearMe(false);
+      return;
+    }
+    if (myLocation && Date.now() - myLocation.at < 6 * 3600_000) {
+      setNearMe(true);
+      return;
+    }
+    try {
+      setLocating(true);
+      await requestBrowserLocation();
+      setNearMe(true);
+    } catch (err) {
+      setLocationError(err instanceof LocationError ? err.message : "We couldn't get your location. Try again.");
+    } finally {
+      setLocating(false);
+    }
+  };
   const dateRef = useRef<HTMLInputElement>(null);
 
   const now = useMemo(() => new Date(), [events]);
@@ -92,17 +121,17 @@ export const ExploreEventsPage: React.FC = () => {
 
   const filtered = useMemo(
     () =>
-      events.filter(
+      (nearMe && nearby.supported ? nearby.events : events).filter(
         (e) =>
           matchesSearch(e, query.trim()) &&
           matchesWhen(e, when, date, now) &&
           eventMatchesLocation(e, place) &&
           (category === "All" || e.eventType === category),
       ),
-    [events, query, when, date, place, category, now],
+    [events, query, when, date, place, category, now, nearMe, nearby.supported, nearby.events],
   );
 
-  const filtering = Boolean(query.trim() || when !== "any" || place.trim() || category !== "All");
+  const filtering = Boolean(query.trim() || when !== "any" || place.trim() || category !== "All" || nearMe);
 
   const featured = useMemo(() => {
     // Spotlight the next events people can still buy.
@@ -139,6 +168,7 @@ export const ExploreEventsPage: React.FC = () => {
     setDate("");
     setPlace("");
     setCategory("All");
+    setNearMe(false);
   };
 
   const pickDate = () => {
@@ -268,6 +298,36 @@ export const ExploreEventsPage: React.FC = () => {
           </div>
 
           <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
+            <button
+              type="button"
+              aria-pressed={nearMe}
+              onClick={turnOnNearMe}
+              disabled={locating}
+              className={`${chip(nearMe)} inline-flex items-center gap-1.5`}
+            >
+              <LocateFixed className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} />
+              {locating ? "Finding you…" : "Near me"}
+            </button>
+            {nearMe && (
+              <label className="relative shrink-0">
+                <span className="sr-only">Distance</span>
+                <select
+                  value={radius}
+                  onChange={(e) => setRadius(Number(e.target.value))}
+                  className="h-full cursor-pointer appearance-none border border-white/15 bg-[#0b0b0c] px-3.5 py-2 pr-7 text-[12px] font-semibold text-white outline-none [color-scheme:dark] hover:border-white/40"
+                >
+                  {RADIUS_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      Within {r} km
+                    </option>
+                  ))}
+                </select>
+                <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-neutral-500">
+                  ▾
+                </span>
+              </label>
+            )}
+            <span className="mx-1 w-px shrink-0 bg-white/10" aria-hidden="true" />
             {WHEN_OPTIONS.map((o) => (
               <button
                 key={o.id}
@@ -312,12 +372,41 @@ export const ExploreEventsPage: React.FC = () => {
         </div>
       </div>
 
+      {locationError && (
+        <div role="alert" className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
+          <div className="flex items-start gap-3 border border-amber-500/30 bg-amber-950/30 px-4 py-3 text-[13px] leading-relaxed text-amber-100">
+            <LocateFixed className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            <p className="flex-1">{locationError}</p>
+            <button type="button" onClick={() => setLocationError(null)} aria-label="Dismiss" className="cursor-pointer text-amber-300/70 hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <div aria-live="polite">
+        {nearMe && !nearby.isLoading && !nearby.supported && (
+          <div className="mx-auto mt-6 max-w-7xl px-4 sm:px-6">
+            <p className="border border-white/10 bg-white/[0.03] px-4 py-3 text-[13px] text-neutral-300">
+              Venues haven't been mapped yet, so we can't sort by distance. Type your city above to see what's on near you.{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setNearMe(false);
+                  clearLocation();
+                }}
+                className="cursor-pointer font-semibold text-white underline underline-offset-4"
+              >
+                Stop using my location
+              </button>
+            </p>
+          </div>
+        )}
         {filtering ? (
           <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6">
             <SectionHeading
               label="Results"
-              title={`${filtered.length} ${filtered.length === 1 ? "event" : "events"}`}
+              title={`${filtered.length} ${filtered.length === 1 ? "event" : "events"}${nearMe && nearby.supported ? ` within ${radius} km` : ""}`}
               action={
                 <button type="button" onClick={clearAll} className="cursor-pointer text-[13px] font-semibold text-neutral-400 underline-offset-4 hover:text-white hover:underline">
                   Clear filters
@@ -327,7 +416,15 @@ export const ExploreEventsPage: React.FC = () => {
             {filtered.length === 0 ? (
               <div className="border border-dashed border-white/10 px-6 py-16 text-center">
                 <p className="font-serif text-2xl text-white">Nothing matches that — yet.</p>
-                <p className="mt-2 text-sm text-neutral-400">Try a different date or widen the area.</p>
+                <p className="mt-2 text-sm text-neutral-400">
+                  {nearMe && radius < 100 ? (
+                    <button type="button" onClick={() => setRadius(RADIUS_OPTIONS[Math.min(RADIUS_OPTIONS.indexOf(radius as (typeof RADIUS_OPTIONS)[number]) + 1, RADIUS_OPTIONS.length - 1)])} className="cursor-pointer font-semibold text-white underline underline-offset-4">
+                      Widen the area
+                    </button>
+                  ) : (
+                    "Try a different date or widen the area."
+                  )}
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
@@ -339,6 +436,14 @@ export const ExploreEventsPage: React.FC = () => {
           </section>
         ) : (
           <div className="space-y-16 pt-12">
+            {myLocation && nearby.supported && nearby.events.length > 0 && (
+              <Rail label="Close to you" title="Near you">
+                {nearby.events.slice(0, 12).map((e) => (
+                  <PosterCard key={e.id} event={e} />
+                ))}
+              </Rail>
+            )}
+
             {tonight.length > 0 && (
               <Rail label="Don't sleep on it" title={tonight.some((e) => (getEventStart(e)?.getHours() ?? 0) >= 17) ? "Tonight" : "Today"}>
                 {tonight.map((e) => (

@@ -71,10 +71,24 @@ export function normalizeBackendEvent(raw: any) {
     ticketSalesStart: evt.ticketSalesStart || undefined,
     ticketSalesEnd: evt.ticketSalesEnd || undefined,
     organizerName:
+      evt.organizer?.businessName ||
       evt.organizer?.fullName ||
       evt.organizer?.name ||
       evt.organizer?.username ||
       "",
+    host: evt.organizer?.id
+      ? {
+          id: String(evt.organizer.id),
+          displayName: evt.organizer.businessName || evt.organizer.fullName || evt.organizer.username || "Host",
+          username: evt.organizer.username || null,
+          avatarUrl: evt.organizer.avatarUrl || null,
+          bio: typeof evt.organizer.bio === "string" ? evt.organizer.bio : "",
+          socials: evt.organizer.socials || null,
+        }
+      : null,
+    latitude: typeof evt.latitude === "number" ? evt.latitude : null,
+    longitude: typeof evt.longitude === "number" ? evt.longitude : null,
+    distanceKm: typeof evt.distanceKm === "number" ? evt.distanceKm : null,
   };
 }
 export type SaleStatus = { state: "on-sale" | "upcoming" | "ended" | "sold-out"; opensAt?: Date };

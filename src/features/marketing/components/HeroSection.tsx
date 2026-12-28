@@ -97,7 +97,7 @@ export const HeroSection: React.FC = () => {
             className="w-full xs:w-auto"
           >
             <GlowRedButton
-              onClick={() => navigate("/login")}
+              onClick={() => navigate("/onboarding")}
               label="Host an Event"
               className="w-full xs:w-auto px-6 py-2.5 text-sm"
             />
@@ -109,7 +109,7 @@ export const HeroSection: React.FC = () => {
             className="w-full xs:w-auto"
           >
             <DarkOutlineButton
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/events')}
               label="Find Events"
               className="w-full xs:w-auto px-6 py-2.5 text-sm justify-center whitespace-nowrap"
               icon={

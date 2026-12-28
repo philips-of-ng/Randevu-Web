@@ -4,6 +4,64 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, Check, Lock } from "lucide-react";
 import { apiClient, ApiError } from "../../../lib/api-client";
 import { formatMoney } from "../utils/publicEvents";
+import { useAuth } from "@/context/AuthContext";
+import { accessTokenFrom, rememberGuestOrder } from "@/features/guest/api";
+import { usePublicConfig } from "@/lib/publicConfig";
+
+/* ---------- Buyer details for checkout without an account ---------- */
+
+interface BuyerDetails {
+  fullName: string;
+  email: string;
+  confirmEmail: string;
+  phoneNumber: string;
+  smsOptIn: boolean;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_RE = /^\+?[0-9]{7,15}$/;
+const BUYER_KEY = "randevu_guest_buyer_v1";
+const guestTokenKey = (reservationId: string) => `randevu_guest_checkout:${reservationId}`;
+
+function loadBuyer(): BuyerDetails {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BUYER_KEY) || "null");
+    if (saved && typeof saved.email === "string") {
+      return { fullName: saved.fullName || "", email: saved.email, confirmEmail: saved.email, phoneNumber: saved.phoneNumber || "", smsOptIn: saved.smsOptIn !== false };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { fullName: "", email: "", confirmEmail: "", phoneNumber: "", smsOptIn: true };
+}
+
+function validateBuyer(b: BuyerDetails): Partial<Record<keyof BuyerDetails, string>> {
+  const errors: Partial<Record<keyof BuyerDetails, string>> = {};
+  const name = b.fullName.trim();
+  if (name.length < 2) errors.fullName = "Enter the name for the tickets.";
+  else if (name.length > 100) errors.fullName = "That name is too long.";
+  if (!EMAIL_RE.test(b.email.trim())) errors.email = "Enter a valid email. Your tickets are sent here.";
+  else if (b.email.trim().toLowerCase() !== b.confirmEmail.trim().toLowerCase()) errors.confirmEmail = "The two email addresses don't match.";
+  const phone = b.phoneNumber.replace(/[\s()-]/g, "");
+  if (phone && !PHONE_RE.test(phone)) errors.phoneNumber = "Enter a mobile number with its country code, like +14155550123.";
+  return errors;
+}
+
+const BuyerField: React.FC<{
+  label: string;
+  error?: string;
+  hint?: string;
+  children: React.ReactNode;
+}> = ({ label, error, hint, children }) => (
+  <label className="block">
+    <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">{label}</span>
+    <div className="mt-1.5">{children}</div>
+    {error ? <span className="mt-1 block text-[12px] text-[#ff4d55]">{error}</span> : hint ? <span className="mt-1 block text-[12px] text-neutral-500">{hint}</span> : null}
+  </label>
+);
+
+const inputCls = (bad?: string) =>
+  `w-full border bg-white/[0.04] px-3.5 py-3 text-[15px] text-white outline-none placeholder:text-neutral-600 focus:border-white ${bad ? "border-[#E8202A]" : "border-white/15"}`;
 
 interface LineItem {
   ticketTierId: string;
@@ -85,6 +143,16 @@ export const CheckoutPage: React.FC = () => {
   const sessionId = searchParams.get("session_id") || searchParams.get("reference") || searchParams.get("trxref");
   const wasCanceled = searchParams.get("canceled") === "true";
   const navState = (routerLocation.state as { reservation?: any; event?: any }) || {};
+  const { user, loading: authLoading } = useAuth();
+  // Wait for a stored session to load before treating the buyer as a guest.
+  const { smsEnabled } = usePublicConfig();
+  const isGuest = !authLoading && !user;
+  const [buyer, setBuyer] = useState<BuyerDetails>(loadBuyer);
+  const [buyerErrors, setBuyerErrors] = useState<Partial<Record<keyof BuyerDetails, string>>>({});
+  const setBuyerField = <K extends keyof BuyerDetails>(key: K, value: BuyerDetails[K]) => {
+    setBuyer((b) => ({ ...b, [key]: value }));
+    if (buyerErrors[key]) setBuyerErrors((e) => ({ ...e, [key]: undefined }));
+  };
 
   const [reservation, setReservation] = useState<ReservationView | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(RESERVATION_DURATION_SECONDS);
@@ -98,11 +166,19 @@ export const CheckoutPage: React.FC = () => {
   // Paid, but the order couldn't be fulfilled (sold out / event cancelled): the API refunded it.
   const [paymentRefunded, setPaymentRefunded] = useState(false);
 
-  const finish = () => {
+  /** After payment: guests go to their private ticket page, account holders to their wallet. */
+  const finish = (payload?: any) => {
     setOrderComplete(true);
     queryClient.invalidateQueries({ queryKey: ["my-tickets"] });
     queryClient.invalidateQueries({ queryKey: ["public-events"] });
-    setTimeout(() => navigate("/tickets", { replace: true }), 1600);
+    const data = payload?.data || payload || {};
+    const access = accessTokenFrom(data.accessUrl || data.order?.accessUrl) || accessTokenFrom(data.accessToken || data.order?.accessToken);
+    if (reservationId) sessionStorage.removeItem(guestTokenKey(reservationId));
+    if (access) {
+      rememberGuestOrder({ token: access, eventTitle: reservation?.eventTitle || "Your event", startDate: reservation?.startDate });
+    }
+    const target = isGuest ? (access ? `/t/${encodeURIComponent(access)}` : null) : "/tickets";
+    if (target) setTimeout(() => navigate(target, { replace: true }), 1600);
   };
 
   // Returning from Stripe with ?session_id=…: confirm the payment.
@@ -111,14 +187,19 @@ export const CheckoutPage: React.FC = () => {
       setCheckoutError("Payment was cancelled. Your tickets are still held if time remains.");
       return;
     }
-    if (!sessionId) return;
+    if (!sessionId || authLoading) return;
 
     (async () => {
       try {
         setIsSubmitting(true);
         setCheckoutError(null);
-        await apiClient.post("/orders/verify", { reservationId, sessionId });
-        finish();
+        // Guests prove the checkout is theirs with the order's access token: the API adds it to
+        // Stripe's return URL as ?access=, and we also kept a copy in this tab.
+        const guestToken = !user
+          ? searchParams.get("access") || (reservationId ? sessionStorage.getItem(guestTokenKey(reservationId)) : null) || undefined
+          : undefined;
+        const res = await apiClient.post("/orders/verify", { reservationId, sessionId, ...(guestToken ? { guestToken } : {}) });
+        finish(res.data);
       } catch (err: any) {
         // 409 = sold out or the event was cancelled while paying; the buyer was refunded automatically.
         if (err instanceof ApiError && err.status === 409) setPaymentRefunded(true);
@@ -128,7 +209,7 @@ export const CheckoutPage: React.FC = () => {
         setIsLoading(false);
       }
     })();
-  }, [sessionId, wasCanceled, reservationId]);
+  }, [sessionId, wasCanceled, reservationId, authLoading]);
 
   // Load the reservation and the event it belongs to.
   useEffect(() => {
@@ -202,12 +283,39 @@ export const CheckoutPage: React.FC = () => {
 
   const handlePay = async () => {
     if (!reservation || isExpired || isSubmitting) return;
+    let buyerPayload: Record<string, unknown> | undefined;
+    if (isGuest) {
+      const errors = validateBuyer(buyer);
+      setBuyerErrors(errors);
+      if (Object.keys(errors).length) {
+        document.getElementById("buyer-details")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      const phone = buyer.phoneNumber.replace(/[\s()-]/g, "");
+      buyerPayload = {
+        fullName: buyer.fullName.trim(),
+        email: buyer.email.trim(),
+        ...(phone ? { phoneNumber: phone, smsOptIn: smsEnabled && buyer.smsOptIn } : {}),
+      };
+      try {
+        localStorage.setItem(BUYER_KEY, JSON.stringify({ fullName: buyerPayload.fullName, email: buyerPayload.email, phoneNumber: phone, smsOptIn: buyer.smsOptIn }));
+      } catch {
+        /* ignore */
+      }
+    }
     try {
       setIsSubmitting(true);
       setCheckoutError(null);
       const callbackUrl = `${window.location.origin}/checkout?reservationId=${encodeURIComponent(reservation.id)}`;
-      const res = await apiClient.post("/orders/checkout", { reservationId: reservation.id, callbackUrl });
+      const res = await apiClient.post("/orders/checkout", {
+        reservationId: reservation.id,
+        callbackUrl,
+        ...(buyerPayload ? { buyer: buyerPayload } : {}),
+      });
       const payload = res.data?.data || res.data;
+      // Proves this browser started the guest checkout when Stripe sends the buyer back.
+      const access = payload?.accessToken || accessTokenFrom(payload?.accessUrl);
+      if (isGuest && access) sessionStorage.setItem(guestTokenKey(reservation.id), String(access));
 
       // Checkout extends the hold for the life of the Stripe session (~36 min).
       if (payload?.expiresAt) {
@@ -223,7 +331,7 @@ export const CheckoutPage: React.FC = () => {
         window.location.href = redirectUrl;
         return;
       }
-      finish();
+      finish(payload);
     } catch (err: any) {
       const data = err?.response?.data;
       setCheckoutError(data?.errors?.meta?.nextStep || data?.errors?.message || err?.message || "Checkout couldn't start. Try again.");
@@ -250,7 +358,16 @@ export const CheckoutPage: React.FC = () => {
           <Check className="h-8 w-8 text-white" strokeWidth={2.5} />
         </div>
         <h1 className="mt-6 font-serif text-5xl leading-none text-white">You're in.</h1>
-        <p className="mt-3 text-sm text-neutral-400">Your tickets are in your wallet. Taking you there now…</p>
+        <p className="mt-3 text-sm text-neutral-400">
+          {isGuest
+            ? "Your tickets and receipt are on their way to your email. Opening your tickets now…"
+            : "Your tickets are in your wallet. Taking you there now…"}
+        </p>
+        {isGuest && (
+          <Link to="/tickets/find" className="mt-6 text-[13px] font-semibold text-white underline underline-offset-4">
+            Didn't open? Get your ticket link by email
+          </Link>
+        )}
       </Centered>
     );
   }
@@ -314,6 +431,53 @@ export const CheckoutPage: React.FC = () => {
       </div>
 
       <div className="mt-8 grid items-start gap-6 md:grid-cols-[1fr_380px]">
+        <div className="space-y-6">
+        {isGuest && (
+          <section id="buyer-details" aria-labelledby="buyer-heading" className="scroll-mt-24 border border-white/10 bg-white/[0.03] p-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="buyer-heading" className="font-serif text-2xl text-white">
+                Your details
+              </h2>
+              <Link to="/login" state={{ from: routerLocation }} className="text-[12px] font-semibold text-neutral-400 underline-offset-4 hover:text-white hover:underline">
+                Have an account? Sign in
+              </Link>
+            </div>
+            <p className="mt-1 text-[13px] text-neutral-400">No account needed. We only use this to send your tickets and receipt.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <BuyerField label="Full name" error={buyerErrors.fullName}>
+                  <input value={buyer.fullName} onChange={(e) => setBuyerField("fullName", e.target.value)} autoComplete="name" maxLength={100} className={inputCls(buyerErrors.fullName)} />
+                </BuyerField>
+              </div>
+              <BuyerField label="Email" error={buyerErrors.email}>
+                <input type="email" inputMode="email" value={buyer.email} onChange={(e) => setBuyerField("email", e.target.value)} autoComplete="email" maxLength={200} className={inputCls(buyerErrors.email)} />
+              </BuyerField>
+              <BuyerField label="Confirm email" error={buyerErrors.confirmEmail}>
+                <input
+                  type="email"
+                  inputMode="email"
+                  value={buyer.confirmEmail}
+                  onChange={(e) => setBuyerField("confirmEmail", e.target.value)}
+                  autoComplete="email"
+                  maxLength={200}
+                  onPaste={(e) => e.preventDefault()}
+                  className={inputCls(buyerErrors.confirmEmail)}
+                />
+              </BuyerField>
+              <div className="sm:col-span-2">
+                <BuyerField label="Mobile (optional)" error={buyerErrors.phoneNumber} hint={smsEnabled ? "For a text with your ticket link. Include the country code." : "In case the host needs to reach you about the event. Include the country code."}>
+                  <input type="tel" inputMode="tel" value={buyer.phoneNumber} onChange={(e) => setBuyerField("phoneNumber", e.target.value)} autoComplete="tel" maxLength={20} placeholder="+14155550123" className={inputCls(buyerErrors.phoneNumber)} />
+                </BuyerField>
+                {smsEnabled && buyer.phoneNumber.trim() && (
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-[13px] text-neutral-300">
+                    <input type="checkbox" checked={buyer.smsOptIn} onChange={(e) => setBuyerField("smsOptIn", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#E8202A]" />
+                    Text me my ticket link and order confirmation
+                  </label>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
         {/* Ticket preview */}
         <div className="relative overflow-hidden border border-white/10 bg-[#f4efe6] text-black">
           <div className="grid grid-cols-[110px_1fr] sm:grid-cols-[150px_1fr]">
@@ -359,6 +523,8 @@ export const CheckoutPage: React.FC = () => {
               ))}
             </ul>
           </div>
+        </div>
+
         </div>
 
         {/* Summary */}
@@ -414,6 +580,7 @@ export const CheckoutPage: React.FC = () => {
           )}
           <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-500">
             {reservation.total === 0 ? "No payment needed." : "Secure payment by Stripe. You'll come back here when it's done."}
+            {isGuest && " Your tickets arrive by email right after."}
           </p>
         </aside>
       </div>

@@ -52,3 +52,34 @@ On the API, set `FRONTEND_URL` to this site's origin (e.g.
 `https://randevu.example.com`, no sub-folder) so CORS, links in emails and payment
 return pages point here. Put any other address the site is served from, such as
 the `www.` variant, in the API's `CORS_ORIGINS` (comma-separated).
+
+## Pages anyone can open
+
+These work without an account:
+
+| Path | What it is |
+| --- | --- |
+| `/events`, `/events/:id` | Browse events and buy tickets. Checkout asks guests for a name, email and optional mobile number. |
+| `/t/:token` | A buyer's tickets, QR codes and receipt. The link is emailed (and texted, if SMS is on) after every order. A guest can turn it into an account from here. |
+| `/tickets/find` | Re-sends ticket links to an email address. |
+| `/hosts/:id`, `/u/:username` | Host and member profiles. |
+| `/help`, `/help/contact` | Help Center and the support form. |
+
+Signed-in attendees also get `/messages` (talking to hosts) and `/help/requests`
+(their support history). Organizers have messages under `/organizer/messages`,
+and admins answer support requests in the console under `support`.
+
+## Features that need the API configured
+
+The web app asks the API's `GET /config/public` what is switched on and hides
+what isn't:
+
+- **Apple Wallet:** needs an Apple Developer Program membership and a Pass Type
+  ID certificate set on the API (`APPLE_*` settings). Until then the
+  "Add to Apple Wallet" button stays hidden.
+- **Text messages:** needs a Twilio number on the API (`TWILIO_PHONE_NUMBER`).
+  Without it, guests get their tickets by email only.
+- **Support email:** shown in the Help Center when the API sets one.
+
+After deploying a new API version, run `npx prisma migrate deploy` on it before
+using these pages; guest orders, profiles, messages and support all add tables.

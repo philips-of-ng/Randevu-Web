@@ -1,20 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, ArrowLeft, Check, MapPin, Minus, Plus, Share2, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Minus, Plus, Share2, X } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
 import { getTierSaleStatus, normalizeBackendEvent, type SaleStatus } from "../utils/normalizeEvent";
-import {
-  formatEventPlace,
-  formatMoney,
-  formatPriceFrom,
-  getEventEnd,
-  getEventStart,
-  relativeDayLabel,
-} from "../utils/publicEvents";
+import { formatEventPlace, formatMoney, formatPriceFrom, getEventEnd, getEventStart, relativeDayLabel } from "../utils/publicEvents";
 import { useCatalog } from "../hooks/useCatalog";
-import { directionsUrl } from "../lib/calendar";
+import MapsMenu from "@/components/ui/MapsMenu";
+import Avatar from "@/components/ui/Avatar";
+import SocialLinks from "@/components/ui/SocialLinks";
+import MessageHostButton from "@/features/messages/components/MessageHostButton";
+import { responsiveImage } from "@/lib/images";
 import CalendarMenu from "../components/ui/CalendarMenu";
 import SaveButton from "../components/ui/SaveButton";
 import PosterCard from "../components/ui/PosterCard";
@@ -35,7 +33,13 @@ interface Tier {
 /** The API allows up to 10 per tier per reservation, and the tier's own per-order cap. */
 const maxFor = (tier: Tier) => Math.max(0, Math.min(tier.maxPerOrder ?? 5, tier.quantity, 10));
 
-const fmtDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const fmtDay = (d: Date) =>
+  d.toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 const fmtTime = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 function statusLine(status: SaleStatus, tier: Tier) {
@@ -56,7 +60,11 @@ export const AttendeeEventDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const { events: catalog } = useCatalog();
 
-  const { data: event, isLoading, isError } = useQuery({
+  const {
+    data: event,
+    isLoading,
+    isError,
+  } = useQuery({
     queryKey: ["event", eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
@@ -76,6 +84,14 @@ export const AttendeeEventDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [shared, setShared] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [zoom, setZoom] = useState(false);
+
+  useEffect(() => {
+    if (!zoom) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setZoom(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [zoom]);
 
   const tiers: Tier[] = event?.tiers || [];
 
@@ -115,7 +131,10 @@ export const AttendeeEventDetailPage: React.FC = () => {
   }, [catalog, event]);
 
   const setTierQty = (tier: Tier, next: number) =>
-    setQty((q) => ({ ...q, [tier.id]: Math.max(0, Math.min(maxFor(tier), next)) }));
+    setQty((q) => ({
+      ...q,
+      [tier.id]: Math.max(0, Math.min(maxFor(tier), next)),
+    }));
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -139,7 +158,10 @@ export const AttendeeEventDetailPage: React.FC = () => {
     try {
       const res = await apiClient.post("/reservations", {
         eventId: event.id,
-        items: selection.map((t) => ({ ticketTierId: t.id, quantity: qty[t.id] })),
+        items: selection.map((t) => ({
+          ticketTierId: t.id,
+          quantity: qty[t.id],
+        })),
       });
       const payload = res.data?.data || res.data;
       const reservationId = payload?.reservationId || payload?.id || payload?.reservation?.id;
@@ -147,7 +169,9 @@ export const AttendeeEventDetailPage: React.FC = () => {
         setError("We couldn't hold those tickets. Please try again.");
         return;
       }
-      navigate(`/checkout?reservationId=${encodeURIComponent(reservationId)}`, { state: { reservation: payload, event } });
+      navigate(`/checkout?reservationId=${encodeURIComponent(reservationId)}`, {
+        state: { reservation: payload, event },
+      });
     } catch (err) {
       // The API explains sold-out, sales windows and free-ticket limits in its message.
       setError(err instanceof Error && err.message ? err.message : "Those tickets couldn't be held. Try again.");
@@ -188,6 +212,8 @@ export const AttendeeEventDetailPage: React.FC = () => {
   const address = [event.address && event.address !== venue ? event.address : "", event.location?.city].filter(Boolean).join(", ");
   const isOnline = /^online$/i.test(event.location?.city || "") || event.location?.isVirtual;
   const mapsQuery = [venue, event.address, event.location?.city].filter(Boolean).join(", ");
+  const place = { query: mapsQuery, lat: event.latitude, lng: event.longitude };
+  const hostLink = event.host ? `/hosts/${encodeURIComponent(event.host.username || event.host.id)}` : "/events";
   const longDescription = (event.description || "").length > 600;
   const onSaleTiers = tiers.filter((t) => getTierSaleStatus(t, event).state === "on-sale");
 
@@ -195,7 +221,12 @@ export const AttendeeEventDetailPage: React.FC = () => {
     <div className="pb-40">
       {/* Header wash */}
       <div className="relative isolate overflow-hidden">
-        <img src={event.flyerUrl} alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-40 blur-3xl saturate-150" />
+        <img
+          src={responsiveImage(event.flyerUrl, 200, "200px").src}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 h-full w-full scale-125 object-cover opacity-40 blur-3xl saturate-150"
+        />
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0b0c]/40 via-[#0b0b0c]/80 to-[#0b0b0c]" />
 
         <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
@@ -210,11 +241,23 @@ export const AttendeeEventDetailPage: React.FC = () => {
 
         <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-14 pt-6 sm:px-6 md:grid-cols-[minmax(0,420px)_1fr] lg:gap-16">
           <div className="md:sticky md:top-24 md:self-start">
-            <img
-              src={event.flyerUrl}
-              alt={`${event.title} flyer`}
-              className="mx-auto aspect-[4/5] w-[78%] max-w-[420px] rounded-[4px] object-cover shadow-[0_40px_80px_-24px_rgba(0,0,0,0.9)] ring-1 ring-white/10 md:w-full"
-            />
+            <motion.button
+              type="button"
+              onClick={() => setZoom(true)}
+              aria-label="View the full flyer"
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ y: -4 }}
+              className="mx-auto block w-[78%] max-w-[420px] cursor-zoom-in md:w-full"
+            >
+              <img
+                {...responsiveImage(event.flyerUrl, 420, "(min-width: 768px) 420px, 78vw")}
+                alt={`${event.title} flyer`}
+                decoding="async"
+                className="aspect-[4/5] w-full rounded-[4px] object-cover shadow-[0_40px_80px_-24px_rgba(0,0,0,0.9)] ring-1 ring-white/10"
+              />
+            </motion.button>
           </div>
 
           <div className="min-w-0">
@@ -225,7 +268,17 @@ export const AttendeeEventDetailPage: React.FC = () => {
             <h1 className="mt-3 break-words font-serif text-[2.6rem] leading-[0.95] tracking-tight text-white sm:text-6xl">{event.title}</h1>
             {event.organizerName && (
               <p className="mt-4 text-[14px] text-neutral-400">
-                Presented by <span className="font-semibold text-white">{event.organizerName}</span>
+                Presented by{" "}
+                {event.host ? (
+                  <Link
+                    to={`/hosts/${encodeURIComponent(event.host.username || event.host.id)}`}
+                    className="font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-[#E8202A]"
+                  >
+                    {event.organizerName}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-white">{event.organizerName}</span>
+                )}
               </p>
             )}
 
@@ -237,7 +290,9 @@ export const AttendeeEventDetailPage: React.FC = () => {
                   {start && (
                     <span className="mt-0.5 block text-[13px] text-neutral-400">
                       {fmtTime(start)}
-                      {end ? ` – ${sameDay ? fmtTime(end) : `${end.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${fmtTime(end)}`}` : ""}
+                      {end
+                        ? ` – ${sameDay ? fmtTime(end) : `${end.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${fmtTime(end)}`}`
+                        : ""}
                     </span>
                   )}
                 </dd>
@@ -248,24 +303,10 @@ export const AttendeeEventDetailPage: React.FC = () => {
                   {isOnline ? "Online event" : venue || formatEventPlace(event)}
                   {!isOnline && address && <span className="mt-0.5 block text-[13px] text-neutral-400">{address}</span>}
                   {!isOnline && mapsQuery && (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-[#E8202A]"
-                    >
-                      <MapPin className="h-3.5 w-3.5" /> Open in Maps
-                    </a>
-                  )}
-                  {!isOnline && mapsQuery && (
-                    <a
-                      href={directionsUrl(mapsQuery)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-4 mt-2 inline-flex items-center gap-1 text-[12px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-[#E8202A]"
-                    >
-                      Directions
-                    </a>
+                    <span className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                      <MapsMenu place={place} look="link" />
+                      <MapsMenu place={place} mode="directions" look="link" />
+                    </span>
                   )}
                 </dd>
               </div>
@@ -304,7 +345,9 @@ export const AttendeeEventDetailPage: React.FC = () => {
               </div>
 
               {tiers.length === 0 ? (
-                <p className="border border-dashed border-white/10 p-6 text-sm text-neutral-400">Tickets haven't been released yet. Check back soon.</p>
+                <p className="border border-dashed border-white/10 p-6 text-sm text-neutral-400">
+                  Tickets haven't been released yet. Check back soon.
+                </p>
               ) : (
                 <ul className="space-y-3">
                   {tiers.map((tier) => {
@@ -381,6 +424,36 @@ export const AttendeeEventDetailPage: React.FC = () => {
               )}
             </section>
 
+            {/* Host */}
+            {event.host && (
+              <section aria-labelledby="host-heading" className="mt-14">
+                <h2 id="host-heading" className="font-serif text-3xl text-white">
+                  Your host
+                </h2>
+                <div className="mt-4 border border-white/10 bg-white/[0.02] p-5">
+                  <Link to={hostLink} className="group flex items-center gap-4">
+                    <Avatar name={event.host.displayName} src={event.host.avatarUrl} size={56} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-serif text-2xl text-white group-hover:underline">{event.host.displayName}</p>
+                      {event.host.username && <p className="text-[12px] text-neutral-500">@{event.host.username}</p>}
+                    </div>
+                    <ArrowRight className="h-5 w-5 shrink-0 text-neutral-500 transition group-hover:translate-x-0.5 group-hover:text-white" />
+                  </Link>
+                  {event.host.bio && <p className="mt-4 line-clamp-3 text-[14px] leading-relaxed text-neutral-400">{event.host.bio}</p>}
+                  <SocialLinks socials={event.host.socials} look="icons" className="mt-4" />
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Link
+                      to={hostLink}
+                      className="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:border-white"
+                    >
+                      View profile
+                    </Link>
+                    <MessageHostButton hostId={event.host.id} hostName={event.host.displayName} eventId={event.id} eventTitle={event.title} />
+                  </div>
+                </div>
+              </section>
+            )}
+
             {/* About */}
             {event.description && (
               <section aria-labelledby="about-heading" className="mt-14">
@@ -420,6 +493,42 @@ export const AttendeeEventDetailPage: React.FC = () => {
             ))}
           </Rail>
         </div>
+      )}
+
+      {/* Full flyer (rendered at the top of the page so nothing on the page can sit over it) */}
+      {createPortal(
+        <AnimatePresence>
+          {zoom && (
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${event.title} flyer`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setZoom(false)}
+              className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-black/90 p-4 backdrop-blur-md"
+            >
+              <motion.img
+                {...responsiveImage(event.flyerUrl, 1000, "min(92vw, 1000px)")}
+                alt={`${event.title} flyer`}
+                initial={{ scale: 0.94, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.96, opacity: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="max-h-[92vh] max-w-[92vw] object-contain shadow-2xl"
+              />
+              <button
+                type="button"
+                aria-label="Close"
+                className="absolute right-4 top-4 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
 
       {/* Error toast */}
@@ -464,11 +573,21 @@ export const AttendeeEventDetailPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={totalQty > 0 ? handleReserve : () => document.getElementById("tickets-heading")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onClick={
+              totalQty > 0 ? handleReserve : () => document.getElementById("tickets-heading")?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
             disabled={reserving || onSaleTiers.length === 0}
             className="shrink-0 cursor-pointer bg-[#E8202A] px-7 py-3.5 text-[14px] font-bold text-white transition hover:bg-[#ff2f39] disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-500"
           >
-            {reserving ? "Holding tickets…" : totalQty > 0 ? (total === 0 ? "Get free tickets" : "Checkout") : onSaleTiers.length ? "Select tickets" : "Unavailable"}
+            {reserving
+              ? "Holding tickets…"
+              : totalQty > 0
+                ? total === 0
+                  ? "Get free tickets"
+                  : "Checkout"
+                : onSaleTiers.length
+                  ? "Select tickets"
+                  : "Unavailable"}
           </button>
         </div>
       </div>

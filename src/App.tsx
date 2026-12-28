@@ -55,6 +55,7 @@ const AdminOrdersPage = lazyPage(() => import("./features/admin/pages/OrdersPage
 const AdminOrganizersKycPage = lazyPage(() => import("./features/admin/pages/OrganizersKycPage"));
 const AdminOverviewPage = lazyPage(() => import("./features/admin/pages/OverviewPage"));
 const AdminTicketsPage = lazyPage(() => import("./features/admin/pages/TicketsPage"));
+const AdminSupportPage = lazyPage(() => import("./features/admin/pages/SupportPage"));
 
 // Organizer Portal
 const OrganizerLayout = lazyPage(() => import("./features/organizer/layout/OrganizerLayout"));
@@ -75,6 +76,17 @@ const VerificationPendingPage = lazyPage(() => import("./features/onboarding/pag
 const PayoutsPage = lazyPage(() => import("./features/organizer/pages/PayoutsPage"));
 const ScannerPage = lazyPage(() => import("./features/organizer/scanner/ScannerPage"));
 const SettingsPage = lazyPage(() => import("./features/organizer/SettingsPage"));
+const OrganizerMessagesPage = lazyPage(() => import("./features/messages/pages/OrganizerMessagesPage"));
+
+// Public pages
+const GuestTicketsPage = lazyPage(() => import("./features/guest/pages/GuestTicketsPage"));
+const FindTicketsPage = lazyPage(() => import("./features/guest/pages/FindTicketsPage"));
+const HostProfilePage = lazyPage(() => import("./features/hosts/pages/HostProfilePage"));
+const PublicProfilePage = lazyPage(() => import("./features/hosts/pages/PublicProfilePage"));
+const HelpCenterPage = lazyPage(() => import("./features/support/pages/HelpCenterPage"));
+const ContactSupportPage = lazyPage(() => import("./features/support/pages/ContactSupportPage"));
+const SupportRequestsPage = lazyPage(() => import("./features/support/pages/SupportRequestsPage"));
+const MessagesPage = lazyPage(() => import("./features/messages/pages/MessagesPage"));
 import {
   getDefaultRouteForUser,
   getPostLoginRoute,
@@ -188,6 +200,16 @@ const UnverifiedOrganizerRoute: React.FC<{ children: React.ReactNode }> = ({
   return <>{children}</>;
 };
 
+/** Checkout is open to visitors without an account and to attendees; other signed-in roles go home. */
+const GuestOrAttendeeRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return <FullScreenSessionLoader />;
+  if (user && normalizeRole(user.role) !== "ATTENDEE") {
+    return <Navigate to={getDefaultRouteForUser(user)} replace />;
+  }
+  return <>{children}</>;
+};
+
 /** PIN sign-in for door staff. Already signed in for this event → straight to scanning. */
 const GateLoginRoute: React.FC = () => {
   const { user, loading } = useAuth();
@@ -239,24 +261,32 @@ export const App: React.FC = () => {
             <Route path="/" element={<RootRouteHandler />} />
             <Route path="/login" element={<GuestOnlyLoginRoute />} />
 
-            {/* Authenticated Attendee Portal (ATTENDEE role only) */}
-            <Route
-              element={
-                <ProtectedRoute
-                  allowedRoles={["ATTENDEE"]}
-                  redirectTo="/login"
-                />
-              }
-            >
-              <Route element={<AttendeeLayout />}>
-                <Route path="/events" element={<ExploreEventsPage />} />
-                <Route
-                  path="/events/:eventId"
-                  element={<AttendeeEventDetailPage />}
-                />
+            {/* Public: anyone can browse, buy without an account, and open their tickets from the link we send. */}
+            <Route element={<AttendeeLayout />}>
+              <Route path="/events" element={<ExploreEventsPage />} />
+              <Route path="/events/:eventId" element={<AttendeeEventDetailPage />} />
+              <Route path="/hosts/:hostId" element={<HostProfilePage />} />
+              <Route path="/u/:username" element={<PublicProfilePage />} />
+              <Route path="/help" element={<HelpCenterPage />} />
+              <Route path="/help/contact" element={<ContactSupportPage />} />
+              <Route path="/tickets/find" element={<FindTicketsPage />} />
+              <Route path="/t/:token" element={<GuestTicketsPage />} />
+              <Route
+                path="/checkout"
+                element={
+                  <GuestOrAttendeeRoute>
+                    <CheckoutPage />
+                  </GuestOrAttendeeRoute>
+                }
+              />
+
+              {/* Signed-in attendees only */}
+              <Route element={<ProtectedRoute allowedRoles={["ATTENDEE"]} redirectTo="/login" />}>
                 <Route path="/tickets" element={<YourTicketsPage />} />
                 <Route path="/profile" element={<YourProfilePage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
+                <Route path="/messages" element={<MessagesPage />} />
+                <Route path="/messages/:conversationId" element={<MessagesPage />} />
+                <Route path="/help/requests" element={<SupportRequestsPage />} />
               </Route>
             </Route>
 
@@ -387,6 +417,8 @@ export const App: React.FC = () => {
                 <Route path="scanner" element={<ScannerPage />} />
                 <Route path="payouts" element={<PayoutsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
+                <Route path="messages" element={<OrganizerMessagesPage />} />
+                <Route path="messages/:conversationId" element={<OrganizerMessagesPage />} />
               </Route>
 
               {/* Standalone Event Creation alias / fallback */}
@@ -418,6 +450,7 @@ export const App: React.FC = () => {
                 <Route path="tickets" element={<AdminTicketsPage />} />
                 <Route path="organizers" element={<AdminOrganizersKycPage />} />
                 <Route path="analytics" element={<AdminAnalyticsPage />} />
+                <Route path="support" element={<AdminSupportPage />} />
               </Route>
             </Route>
             )}

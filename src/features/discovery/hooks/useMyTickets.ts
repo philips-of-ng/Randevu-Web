@@ -18,6 +18,10 @@ export interface WalletTicket {
   city?: string;
   address?: string;
   isVirtual: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** The order's private link token; lets the ticket be added to Apple Wallet. */
+  accessToken?: string;
 }
 
 function toWalletTicket(raw: any): WalletTicket {
@@ -37,6 +41,9 @@ function toWalletTicket(raw: any): WalletTicket {
     city: evt?.location?.city || evt?.city || undefined,
     address: evt?.location?.streetAddress || evt?.address || undefined,
     isVirtual: Boolean(evt?.location?.isVirtual ?? evt?.isVirtual),
+    latitude: typeof evt?.latitude === "number" ? evt.latitude : null,
+    longitude: typeof evt?.longitude === "number" ? evt.longitude : null,
+    accessToken: raw?.accessToken || raw?.order?.accessToken || undefined,
   };
 }
 

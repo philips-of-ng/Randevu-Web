@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { OnboardingContinueButton } from "../components/ContinueBtn";
+import { LocationError, parseLatLng, requestBrowserLocation, toLatLngString } from "@/lib/location";
 import {
   useOnboarding,
   isEmailVerificationRequiredError,
@@ -12,31 +13,26 @@ export const LocationStepPage: React.FC = () => {
   const { data, updateData, submitOnboarding, sendOtp, isSubmitting, error } =
     useOnboarding();
   const [locationEnabled, setLocationEnabled] = useState(
-    Boolean(data.location),
+    Boolean(parseLatLng(typeof data.location === "string" ? data.location : null)),
   );
   const [loading, setLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
-  const requestLocation = () => {
-    if (!navigator.geolocation) {
-      setLocationEnabled(true);
-      updateData({ location: "enabled_default" });
-      return;
-    }
-
+  // Must run from the tap itself: browsers only show the permission prompt for a user gesture.
+  const requestLocation = async () => {
+    setLocationError(null);
     setLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLoading(false);
-        setLocationEnabled(true);
-        updateData({
-          location: `${position.coords.latitude},${position.coords.longitude}`,
-        });
-      },
-      () => {
-        setLoading(false);
-        setLocationEnabled(false);
-      },
-    );
+    try {
+      const loc = await requestBrowserLocation();
+      setLocationEnabled(true);
+      updateData({ location: toLatLngString(loc) });
+    } catch (err) {
+      setLocationEnabled(false);
+      updateData({ location: undefined });
+      setLocationError(err instanceof LocationError ? err.message : "We couldn't get your location. You can skip this and turn it on later.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleFinish = async () => {
@@ -167,6 +163,20 @@ export const LocationStepPage: React.FC = () => {
             </AnimatePresence>
           </motion.button>
 
+          <AnimatePresence>
+            {locationError && (
+              <motion.p
+                role="alert"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="rounded-2xl border border-amber-500/30 bg-amber-950/30 px-4 py-3 text-center text-xs leading-relaxed text-amber-100"
+              >
+                {locationError}
+              </motion.p>
+            )}
+          </AnimatePresence>
+
           {/* Maybe Later Link */}
           <motion.button
             type="button"
@@ -201,7 +211,7 @@ export const LocationStepPage: React.FC = () => {
             transition={{ duration: 0.35, delay: 0.25 }}
             className="pt-8 text-center text-xs font-semibold tracking-wide text-amber-500"
           >
-            *You can change this later in settings.
+            *You can change this any time on your profile.
           </motion.p>
         </div>
       </section>

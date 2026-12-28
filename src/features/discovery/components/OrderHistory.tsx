@@ -1,9 +1,10 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Receipt } from "lucide-react";
+import { Receipt, Ticket } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/context/AuthContext";
+import { money, printReceipt, type ReceiptOrder } from "@/lib/receipt";
 
 interface OrderLine {
   name: string;
@@ -12,12 +13,14 @@ interface OrderLine {
   subtotal: number;
 }
 
-interface PastOrder {
+interface PastOrder extends ReceiptOrder {
   id: string;
   createdAt: string;
   total: number;
   currency: string;
   refunded: boolean;
+  /** Private link to this order's tickets (/t/<token>); works signed out too. */
+  accessToken?: string;
   lines: OrderLine[];
   event: { id: string; title: string; venue?: string; city?: string; startDate?: string };
 }
@@ -32,6 +35,7 @@ function toOrder(raw: any): PastOrder {
     total: num(raw?.totalAmount ?? raw?.grossAmount),
     currency: String(raw?.currency || "USD").toUpperCase(),
     refunded: tickets.length > 0 && tickets.every((t) => String(t?.status).toUpperCase() === "REFUNDED"),
+    accessToken: typeof raw?.accessToken === "string" && raw.accessToken ? raw.accessToken : undefined,
     lines: (Array.isArray(raw?.orderItems) ? raw.orderItems : []).map((it: any) => ({
       name: it?.ticketTier?.name || "Ticket",
       quantity: Number(it?.quantity) || 0,
@@ -46,51 +50,6 @@ function toOrder(raw: any): PastOrder {
       startDate: raw?.event?.startDate,
     },
   };
-}
-
-const money = (n: number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(n);
-
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-/** Opens a printable receipt; the browser's print dialog can also save it as PDF. */
-function printReceipt(o: PastOrder, buyer: { name: string; email: string }) {
-  const w = window.open("", "_blank", "width=720,height=900");
-  if (!w) return;
-  const when = o.event.startDate
-    ? new Date(o.event.startDate).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })
-    : "";
-  const rows = o.lines
-    .map(
-      (l) =>
-        `<tr><td>${l.quantity} × ${esc(l.name)}</td><td class="r">${money(l.unitPrice, o.currency)}</td><td class="r">${money(l.subtotal, o.currency)}</td></tr>`,
-    )
-    .join("");
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(o.id.slice(0, 8))}</title>
-<style>
-body{font-family:Manrope,Arial,sans-serif;color:#111;max-width:620px;margin:40px auto;padding:0 24px}
-.brand{font:700 22px Georgia,serif;letter-spacing:.02em}.brand span{color:#E8202A}
-h1{font:400 34px Georgia,serif;margin:28px 0 4px}.muted{color:#666;font-size:13px}
-table{width:100%;border-collapse:collapse;margin-top:24px;font-size:14px}
-th{text-align:left;font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#777;border-bottom:1px solid #ddd;padding:8px 0}
-td{padding:10px 0;border-bottom:1px solid #eee}.r{text-align:right}
-.total td{font-weight:700;font-size:16px;border-bottom:0;padding-top:16px}
-.box{margin-top:24px;padding:16px;background:#f4efe6;font-size:14px;line-height:1.6}
-.stamp{display:inline-block;margin-top:12px;border:2px solid #E8202A;color:#E8202A;padding:2px 10px;font-weight:700;letter-spacing:.1em}
-@media print{button{display:none}}
-</style></head><body>
-<div class="brand">Randévu<span>.</span></div>
-<h1>Receipt</h1>
-<div class="muted">Order ${esc(o.id)}<br>Paid ${new Date(o.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</div>
-${o.refunded ? '<div class="stamp">REFUNDED</div>' : ""}
-<div class="box"><strong>${esc(o.event.title)}</strong><br>${esc(when)}<br>${esc([o.event.venue, o.event.city].filter(Boolean).join(", "))}</div>
-<table><thead><tr><th>Item</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
-<tbody>${rows}<tr class="total"><td>Total</td><td></td><td class="r">${money(o.total, o.currency)}</td></tr></tbody></table>
-<p class="muted" style="margin-top:28px">Billed to ${esc(buyer.name)} (${esc(buyer.email)}). Card payments are processed by Stripe.</p>
-<button onclick="window.print()" style="margin-top:20px;padding:12px 20px;background:#E8202A;color:#fff;border:0;font-weight:700;cursor:pointer">Print or save as PDF</button>
-</body></html>`);
-  w.document.close();
 }
 
 /** GET /orders/my-orders: paid orders with a printable receipt each. */
@@ -140,13 +99,23 @@ export const OrderHistory: React.FC = () => {
                     {o.refunded && <span className="ml-2 font-bold uppercase tracking-[0.12em] text-[#ff4d55]">Refunded</span>}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => printReceipt(o, buyer)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-neutral-300 transition hover:text-white"
-                >
-                  <Receipt className="h-3.5 w-3.5" /> Receipt
-                </button>
+                <div className="flex shrink-0 items-center gap-4">
+                  {o.accessToken && !o.refunded && (
+                    <Link
+                      to={`/t/${encodeURIComponent(o.accessToken)}`}
+                      className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-neutral-300 transition hover:text-white"
+                    >
+                      <Ticket className="h-3.5 w-3.5" /> Tickets
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => printReceipt(o, buyer)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-semibold text-neutral-300 transition hover:text-white"
+                  >
+                    <Receipt className="h-3.5 w-3.5" /> Receipt
+                  </button>
+                </div>
               </li>
             );
           })}

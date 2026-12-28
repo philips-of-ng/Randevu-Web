@@ -6,6 +6,9 @@ import { useAuth } from "@/context/AuthContext";
 import { prepareAvatar } from "@/lib/image";
 import Avatar from "@/components/ui/Avatar";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
+import SocialLinksEditor from "@/components/SocialLinksEditor";
+import DeleteAccount from "@/components/DeleteAccount";
+import HostProfileForm from "./settings/HostProfileForm";
 
 /** Same rule as PATCH /auth/me. */
 const PHONE_RE = /^\+?[0-9]{7,15}$/;
@@ -246,6 +249,20 @@ export const SettingsPage: React.FC = () => {
           </div>
         </Row>
 
+        <Row title="Public profile" hint="What guests see on your host page and events.">
+          <HostProfileForm />
+        </Row>
+
+        <Row title="Social links" hint="Instagram, TikTok, Facebook, X and YouTube. Shown on your host page and events.">
+          <SocialLinksEditor
+            value={user?.socials}
+            onSave={async (socials) => {
+              await apiClient.patch("/auth/me", { socials });
+              await refetchUser();
+            }}
+          />
+        </Row>
+
         <Row title="Password" hint="Changing it signs you out on every other device.">
           <ChangePasswordForm />
         </Row>
@@ -261,6 +278,8 @@ export const SettingsPage: React.FC = () => {
           </button>
         </Row>
       </div>
+
+      <DeleteAccount role="organizer" />
     </div>
   );
 };

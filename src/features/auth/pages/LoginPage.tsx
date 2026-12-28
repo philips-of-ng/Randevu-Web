@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { AtSign, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import images from "@/assets/images";
 import { getPostLoginRoute } from "@/lib/auth-routing";
@@ -12,7 +12,8 @@ export const LoginPage: React.FC = () => {
   const location = useLocation();
   const { login } = useAuth();
 
-  const [email, setEmail] = useState("");
+  // Email address or username.
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -20,11 +21,11 @@ export const LoginPage: React.FC = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedEmail = email.trim();
+    const id = identifier.trim();
     const trimmedPassword = password.trim();
 
-    if (!trimmedEmail) {
-      setError("Please enter your email address");
+    if (!id) {
+      setError("Enter your email address or username");
       return;
     }
     if (!trimmedPassword) {
@@ -36,16 +37,21 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const loggedInUser = await login({ email, password });
+      const isEmail = id.includes("@");
+      const username = id.replace(/^@/, "");
+      const loggedInUser = await login(
+        isEmail ? { email: id, identifier: id, password } : { identifier: username, username, password },
+      );
       navigate(getPostLoginRoute(loggedInUser, location.state), { replace: true });
     } catch (err: any) {
-      setError(err?.message || "Invalid email or password. Please try again.");
+      // The API explains wrong details ("Incorrect email/username or password") and lockouts.
+      setError(err?.message || "Sign-in failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const isComplete = email.trim().length > 0 && password.trim().length > 0;
+  const isComplete = identifier.trim().length > 0 && password.trim().length > 0;
 
   return (
     <div className="flex min-h-[100dvh] w-full bg-black text-white antialiased">
@@ -100,7 +106,7 @@ export const LoginPage: React.FC = () => {
                 Enter your credentials to access your events and tickets.
               </motion.p>
 
-              <form onSubmit={handleLogin} className="mt-8 space-y-4">
+              <form id="login-form" onSubmit={handleLogin} noValidate className="mt-8 space-y-4">
                 {/* Email Input */}
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
@@ -109,18 +115,25 @@ export const LoginPage: React.FC = () => {
                   className="relative flex items-center"
                 >
                   <span className="pointer-events-none absolute left-4 text-neutral-400">
-                    <Mail className="h-5 w-5" />
+                    <AtSign className="h-5 w-5" />
                   </span>
+                  <label htmlFor="identifier" className="sr-only">
+                    Email or username
+                  </label>
                   <input
-                    id="email"
-                    type="email"
-                    value={email}
+                    id="identifier"
+                    type="text"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={identifier}
                     onChange={(e) => {
-                      setEmail(e.target.value);
+                      setIdentifier(e.target.value);
                       if (error) setError(null);
                     }}
-                    placeholder="Email address"
-                    autoComplete="email"
+                    placeholder="Email or username"
+                    autoComplete="username"
                     className="w-full rounded-full border border-neutral-800 bg-neutral-900/60 py-3.5 pl-12 pr-5 text-sm font-medium text-white placeholder-neutral-500 outline-none transition-all focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
                   />
                 </motion.div>
@@ -183,8 +196,8 @@ export const LoginPage: React.FC = () => {
               className="pt-6 space-y-4"
             >
               <button
-                type="button"
-                onClick={handleLogin}
+                type="submit"
+                form="login-form"
                 disabled={!isComplete || loading}
                 className="group flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#E8202A] via-[#f04a2a] to-[#f59a3a] px-6 py-4 text-base font-semibold text-white shadow-[0_12px_30px_rgba(232,32,42,0.25)] transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -200,6 +213,12 @@ export const LoginPage: React.FC = () => {
                     className="font-semibold text-white underline underline-offset-4 hover:text-amber-400 transition-colors"
                   >
                     Create an account
+                  </Link>
+                </p>
+                <p className="mt-3 text-xs text-neutral-500">
+                  Bought tickets without an account?{" "}
+                  <Link to="/tickets/find" className="font-semibold text-neutral-300 underline underline-offset-4 hover:text-white">
+                    Find your tickets
                   </Link>
                 </p>
               </div>

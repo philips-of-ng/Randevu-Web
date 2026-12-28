@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarDays, LayoutDashboard, LogOut, PanelLeft, PanelLeftClose, QrCode, Settings, Wallet, X } from "lucide-react";
+import { CalendarDays, LayoutDashboard, LifeBuoy, LogOut, MessageCircle, PanelLeft, PanelLeftClose, QrCode, Settings, Wallet, X } from "lucide-react";
+import { useUnreadMessages } from "@/features/messages/api";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/ui/Logo";
 
@@ -15,6 +16,7 @@ interface Props {
 const NAV_ITEMS = [
   { label: "Dashboard", path: "/organizer/dashboard", icon: LayoutDashboard },
   { label: "Events", path: "/organizer/events", icon: CalendarDays },
+  { label: "Messages", path: "/organizer/messages", icon: MessageCircle },
   { label: "Scanner", path: "/organizer/scanner", icon: QrCode },
   { label: "Payouts", path: "/organizer/payouts", icon: Wallet },
   { label: "Settings", path: "/organizer/settings", icon: Settings },
@@ -22,6 +24,7 @@ const NAV_ITEMS = [
 
 export const OrganizerSidebar: React.FC<Props> = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
   const { logout } = useAuth();
+  const unread = useUnreadMessages();
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -77,8 +80,18 @@ export const OrganizerSidebar: React.FC<Props> = ({ collapsed, setCollapsed, mob
                   {({ isActive }) => (
                     <>
                       {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[2px] bg-[#E8202A]" />}
-                      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-                      {!compact && <span>{item.label}</span>}
+                      <span className="relative">
+                        <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                        {compact && item.path === "/organizer/messages" && unread > 0 && (
+                          <span aria-hidden="true" className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[#E8202A]" />
+                        )}
+                      </span>
+                      {!compact && <span className="flex-1">{item.label}</span>}
+                      {!compact && item.path === "/organizer/messages" && unread > 0 && (
+                        <span aria-label={`${unread} unread`} className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#E8202A] px-1.5 text-[10px] font-bold text-white">
+                          {unread > 99 ? "99+" : unread}
+                        </span>
+                      )}
                     </>
                   )}
                 </NavLink>
@@ -87,6 +100,15 @@ export const OrganizerSidebar: React.FC<Props> = ({ collapsed, setCollapsed, mob
           </nav>
         </div>
 
+        <div>
+        <NavLink
+          to="/help"
+          title={compact ? "Help & support" : undefined}
+          className={`flex items-center gap-3 px-3 py-2.5 text-[14px] font-semibold text-neutral-500 transition hover:text-white ${compact ? "justify-center" : ""}`}
+        >
+          <LifeBuoy className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+          {!compact && <span>Help & support</span>}
+        </NavLink>
         <button
           type="button"
           onClick={logout}
@@ -96,6 +118,7 @@ export const OrganizerSidebar: React.FC<Props> = ({ collapsed, setCollapsed, mob
           <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
           {!compact && <span>Sign out</span>}
         </button>
+        </div>
       </div>
     );
   };

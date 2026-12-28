@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
-import { ChevronLeft, ChevronRight, CloudOff, Navigation, RefreshCw, Sun, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CloudOff, RefreshCw, Sun, X } from "lucide-react";
+import MapsMenu from "@/components/ui/MapsMenu";
+import AppleWalletButton from "@/components/ui/AppleWalletButton";
+import { appleWalletUrl } from "@/features/guest/api";
 import { isTicketPast, useMyTickets, type WalletTicket } from "../hooks/useMyTickets";
 import { useCatalog } from "../hooks/useCatalog";
 import { useSavedEvents } from "../lib/saved";
-import { directionsUrl } from "../lib/calendar";
 import { isEventOver } from "../utils/publicEvents";
 import { useAuth } from "@/context/AuthContext";
 import PosterCard from "../components/ui/PosterCard";
@@ -192,14 +195,10 @@ const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () 
             url={group.eventId ? `${window.location.origin}/events/${group.eventId}` : undefined}
           />
           {!/^online event$|venue tba/i.test(group.place) && (
-            <a
-              href={directionsUrl(group.place)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 border border-white/15 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:border-white"
-            >
-              <Navigation className="h-3.5 w-3.5" /> Directions
-            </a>
+            <MapsMenu place={{ query: group.place, lat: ticket.latitude, lng: ticket.longitude }} mode="directions" />
+          )}
+          {ticket.accessToken && (
+            <AppleWalletButton compact href={appleWalletUrl({ accessToken: ticket.accessToken, ticketId: ticket.id })} />
           )}
         </div>
       )}
@@ -411,9 +410,12 @@ export const YourTicketsPage: React.FC = () => {
         )}
       </div>
 
-      <AnimatePresence>
-        {open && <PassViewer group={open.group} startIndex={open.index} onClose={() => setOpen(null)} />}
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          {open && <PassViewer group={open.group} startIndex={open.index} onClose={() => setOpen(null)} />}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 };

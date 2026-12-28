@@ -9,6 +9,7 @@ import {
   type PublicEvent,
 } from "../../utils/publicEvents";
 import SaveButton from "./SaveButton";
+import { responsiveImage } from "@/lib/images";
 
 /** One line of a club-style listing: date, title and venue, price. */
 export const LineupRow: React.FC<{ event: PublicEvent }> = ({ event }) => {
@@ -29,7 +30,7 @@ export const LineupRow: React.FC<{ event: PublicEvent }> = ({ event }) => {
         </div>
 
         <div className="hidden aspect-square overflow-hidden rounded-[4px] bg-neutral-900 sm:block">
-          <img src={event.flyerUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img {...responsiveImage(event.flyerUrl, 64, "64px", { crop: "fill", aspect: 1 })} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-110" />
         </div>
 
         <div className="min-w-0">

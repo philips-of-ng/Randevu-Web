@@ -1,7 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Camera, Check, LogOut, Pencil, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ExternalLink, LogOut, Pencil, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import BirthdayInput from "@/components/BirthdayInput";
+import LocationButton from "@/components/LocationButton";
+import SocialLinksEditor from "@/components/SocialLinksEditor";
+import DeleteAccount from "@/components/DeleteAccount";
+import { formatBirthday, parseStoredBirthday, validateBirthday, type BirthdayParts } from "@/lib/dates";
+import { parseLatLng, toLatLngString, useUserLocation } from "@/lib/location";
+import { getFollowing } from "@/features/hosts/api";
 import { useAuth } from "../../../context/AuthContext";
 import { apiClient } from "../../../lib/api-client";
 import { prepareAvatar } from "../../../lib/image";
@@ -10,7 +18,9 @@ import { isTicketPast, useMyTickets } from "../hooks/useMyTickets";
 import OrderHistory from "../components/OrderHistory";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 
-type Field = "fullName" | "phoneNumber";
+type Field = "fullName" | "phoneNumber" | "bio" | "birthday";
+
+const BIO_MAX = 280;
 
 const PHONE_RE = /^\+?[0-9]{7,15}$/;
 
@@ -41,6 +51,14 @@ export const YourProfilePage: React.FC = () => {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [birthdayDraft, setBirthdayDraft] = useState<BirthdayParts>({ month: "", day: "", year: "" });
+  const { location: deviceLocation, clear: clearDeviceLocation } = useUserLocation();
+  const { data: following = [] } = useQuery({
+    queryKey: ["following", user?.id],
+    enabled: Boolean(user?.id),
+    retry: false,
+    queryFn: getFollowing,
+  });
 
   useEffect(() => {
     if (!notice) return;
@@ -70,12 +88,50 @@ export const YourProfilePage: React.FC = () => {
 
   const startEdit = (field: Field) => {
     setEditing(field);
-    setDraft(field === "fullName" ? user?.fullName || "" : phone);
+    if (field === "birthday") {
+      setBirthdayDraft(parseStoredBirthday(user?.birthday) || { month: "", day: "", year: "" });
+      return;
+    }
+    setDraft(field === "fullName" ? user?.fullName || "" : field === "bio" ? user?.bio || "" : phone);
   };
 
   const saveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    if (editing === "birthday") {
+      const result = validateBirthday(birthdayDraft);
+      if ("error" in result) {
+        setNotice({ tone: "error", text: result.error });
+        return;
+      }
+      try {
+        setSaving(true);
+        await patchMe({ birthday: result.value }, "Birthday updated.");
+        setEditing(null);
+      } catch (err) {
+        setNotice({ tone: "error", text: err instanceof Error ? err.message : "That didn't save. Try again." });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+    if (editing === "bio") {
+      const bio = draft.trim();
+      if (bio.length > BIO_MAX) {
+        setNotice({ tone: "error", text: `Keep your bio under ${BIO_MAX} characters.` });
+        return;
+      }
+      try {
+        setSaving(true);
+        await patchMe({ bio: bio || null }, bio ? "Bio updated." : "Bio removed.");
+        setEditing(null);
+      } catch (err) {
+        setNotice({ tone: "error", text: err instanceof Error ? err.message : "That didn't save. Try again." });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     const value = draft.trim();
     if (editing === "fullName" && (value.length < 2 || value.length > 100)) {
       setNotice({ tone: "error", text: "Your name needs 2 to 100 characters." });
@@ -139,6 +195,66 @@ export const YourProfilePage: React.FC = () => {
         <Pencil className="h-3.5 w-3.5" /> Edit
       </button>
     );
+
+  const saveButtons = (
+    <>
+      <button type="submit" disabled={saving} className="inline-flex cursor-pointer items-center gap-1.5 bg-white px-3.5 py-2 text-[13px] font-bold text-black disabled:opacity-50">
+        <Check className="h-4 w-4" /> {saving ? "Saving…" : "Save"}
+      </button>
+      <button type="button" onClick={() => setEditing(null)} aria-label="Cancel" className="cursor-pointer p-2 text-neutral-400 hover:text-white">
+        <X className="h-4 w-4" />
+      </button>
+    </>
+  );
+
+  const birthdayForm = (
+    <form onSubmit={saveEdit} noValidate className="flex flex-wrap items-center gap-2">
+      <BirthdayInput look="box" value={birthdayDraft} onChange={setBirthdayDraft} autoFocus />
+      {saveButtons}
+    </form>
+  );
+
+  const bioForm = (
+    <form onSubmit={saveEdit} className="space-y-2">
+      <textarea
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value.slice(0, BIO_MAX))}
+        rows={3}
+        aria-label="Bio"
+        placeholder="A line about you: the music you love, the parties you never miss…"
+        className="w-full resize-none border border-white/20 bg-white/[0.04] px-3 py-2 text-[15px] text-white outline-none placeholder:text-neutral-600 focus:border-white"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] tabular-nums text-neutral-500">
+          {draft.length}/{BIO_MAX}
+        </span>
+        <span className="flex items-center gap-2">{saveButtons}</span>
+      </div>
+    </form>
+  );
+
+  const accountLocation = parseLatLng(user?.location);
+  const saveAccountLocation = async (loc: { lat: number; lng: number }) => {
+    try {
+      await patchMe({ location: toLatLngString(loc) }, "Location updated. Use Near me on Discover to see what's close.");
+    } catch {
+      // Older APIs don't accept location on PATCH /auth/me; the device copy still works for Near me.
+      setNotice({ tone: "ok", text: "Location saved on this device. Use Near me on Discover to see what's close." });
+    }
+  };
+  const locationValue = deviceLocation || accountLocation ? (
+    <span>
+      Shared
+      <span className="block text-[12px] text-neutral-500">
+        Used to show events near you.{deviceLocation ? ` Updated ${new Date(deviceLocation.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}.` : ""}
+      </span>
+    </span>
+  ) : user?.location && !accountLocation ? (
+    user.location
+  ) : (
+    <span className="text-neutral-500">Not shared</span>
+  );
 
   const editForm = (field: Field) => (
     <form onSubmit={saveEdit} className="flex flex-wrap items-center gap-2">
@@ -266,10 +382,69 @@ export const YourProfilePage: React.FC = () => {
             value={editing === "phoneNumber" ? editForm("phoneNumber") : phone || <span className="text-neutral-500">Not added</span>}
             action={editButton("phoneNumber")}
           />
-          {user?.location && <Row label="Location" value={user.location} />}
+          <Row
+            label="Bio"
+            value={editing === "bio" ? bioForm : user?.bio ? <span className="whitespace-pre-line break-words">{user.bio}</span> : <span className="text-neutral-500">Not added</span>}
+            action={editButton("bio")}
+          />
+          <Row
+            label="Birthday"
+            value={editing === "birthday" ? birthdayForm : formatBirthday(user?.birthday) || <span className="text-neutral-500">Not added</span>}
+            hint={editing === "birthday" ? "Month / Day / Year" : undefined}
+            action={editButton("birthday")}
+          />
+          <Row
+            label="Location"
+            value={locationValue}
+            action={
+              <div className="flex flex-col items-end gap-2">
+                <LocationButton label={deviceLocation || accountLocation ? "Update" : "Share location"} onLocated={saveAccountLocation} />
+                {deviceLocation && (
+                  <button type="button" onClick={clearDeviceLocation} className="cursor-pointer text-[12px] text-neutral-500 hover:text-white">
+                    Stop using on this device
+                  </button>
+                )}
+              </div>
+            }
+          />
           <Row label="Password" value={<ChangePasswordForm />} />
         </dl>
       </section>
+
+      {/* Social links */}
+      <section className="mt-14">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-3xl text-white">Social links</h2>
+            <p className="mt-1 text-[13px] text-neutral-400">Shown on your public profile so people can find you.</p>
+          </div>
+          {user?.username && (
+            <Link to={`/u/${encodeURIComponent(user.username)}`} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-neutral-300 hover:text-white">
+              <ExternalLink className="h-3.5 w-3.5" /> View public profile
+            </Link>
+          )}
+        </div>
+        <SocialLinksEditor value={user?.socials} onSave={(socials) => patchMe({ socials }, "Social links saved.")} />
+      </section>
+
+      {following.length > 0 && (
+        <section className="mt-14">
+          <h2 className="mb-4 font-serif text-3xl text-white">Hosts you follow</h2>
+          <ul className="flex flex-wrap gap-3">
+            {following.map((h) => (
+              <li key={h.id}>
+                <Link
+                  to={`/hosts/${encodeURIComponent(h.username || h.id)}`}
+                  className="flex items-center gap-2.5 border border-white/10 py-1.5 pl-1.5 pr-4 text-[13px] font-semibold text-white transition hover:border-white/40"
+                >
+                  <Avatar name={h.displayName} src={h.avatarUrl} size={32} />
+                  {h.displayName}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <OrderHistory />
 
@@ -295,6 +470,8 @@ export const YourProfilePage: React.FC = () => {
           </button>
         )}
       </section>
+
+      <DeleteAccount />
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, type Variants } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import Logo from '@/components/ui/Logo';
 
 const footerContainerVariants: Variants = {
@@ -63,24 +64,19 @@ export const Footer: React.FC = () => {
             </p>
             <ul className="flex flex-col gap-2.5 text-xs sm:text-sm">
               <li>
-                <a href="#events" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Upcoming Parties
-                </a>
+                <Link to="/events" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Upcoming events
+                </Link>
               </li>
               <li>
-                <a href="#explore" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Popular Venues
-                </a>
+                <Link to="/tickets/find" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Find my tickets
+                </Link>
               </li>
               <li>
-                <a href="#festivals" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Nightlife &amp; Festivals
-                </a>
-              </li>
-              <li>
-                <a href="#mobile-app" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Get the App
-                </a>
+                <Link to="/login" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Sign in
+                </Link>
               </li>
             </ul>
           </motion.div>
@@ -92,56 +88,42 @@ export const Footer: React.FC = () => {
             </p>
             <ul className="flex flex-col gap-2.5 text-xs sm:text-sm">
               <li>
-                <a href="#create" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Create an Event
-                </a>
+                <Link to="/onboarding" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Create an event
+                </Link>
               </li>
               <li>
-                <a href="#ticketing" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Ticketing &amp; Payouts
-                </a>
+                <Link to="/onboarding" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Ticketing &amp; payouts
+                </Link>
               </li>
               <li>
-                <a href="#door-scanner" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Door Entry Scanner
-                </a>
-              </li>
-              <li>
-                <a href="#pricing" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Pricing &amp; Fees
-                </a>
+                <Link to="/onboarding" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Door entry scanner
+                </Link>
               </li>
             </ul>
           </motion.div>
 
-          {/* Column 3: Company */}
+          {/* Column 3: Help */}
           <motion.div variants={columnVariants} className="flex flex-col gap-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-neutral-200">
-              Company
+              Help
             </p>
             <ul className="flex flex-col gap-2.5 text-xs sm:text-sm">
               <li>
-                <a href="#about" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  About Us
-                </a>
+                <Link to="/help" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Help Center
+                </Link>
               </li>
               <li>
-                <a href="#support" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Help &amp; Support
-                </a>
-              </li>
-              <li>
-                <a href="#terms" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Terms of Service
-                </a>
-              </li>
-              <li>
-                <a href="#privacy" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
-                  Privacy Policy
-                </a>
+                <Link to="/help/contact" className="inline-block transition-all duration-200 hover:translate-x-1 hover:text-white">
+                  Contact support
+                </Link>
               </li>
             </ul>
           </motion.div>
+
         </motion.div>
 
         {/* Bottom Bar: Copyright & Socials */}

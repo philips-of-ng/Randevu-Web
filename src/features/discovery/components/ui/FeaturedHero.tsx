@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, MapPin } from "lucide-react";
 import SaveButton from "./SaveButton";
+import { imageUrl, responsiveImage } from "@/lib/images";
 import {
   formatEventPlace,
   formatPriceFrom,
@@ -51,7 +52,7 @@ export const FeaturedHero: React.FC<{ events: PublicEvent[]; firstName?: string 
       <AnimatePresence initial={false}>
         <motion.img
           key={`bg-${current.id}`}
-          src={current.flyerUrl}
+          src={imageUrl(current.flyerUrl, 240)}
           alt=""
           aria-hidden="true"
           initial={{ opacity: 0 }}
@@ -163,8 +164,9 @@ export const FeaturedHero: React.FC<{ events: PublicEvent[]; firstName?: string 
             >
               <Link to={`/events/${encodeURIComponent(current.id)}`} tabIndex={-1} aria-hidden="true">
                 <img
-                  src={current.flyerUrl}
+                  {...responsiveImage(current.flyerUrl, 360, "(min-width: 768px) 360px, 68vw", { crop: "fill", aspect: 0.8 })}
                   alt=""
+                  decoding="async"
                   className="aspect-[4/5] w-full rounded-[4px] object-cover shadow-[0_40px_80px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10"
                 />
               </Link>

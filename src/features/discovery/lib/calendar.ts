@@ -59,7 +59,3 @@ export function googleCalendarUrl(opts: {
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
-
-/** Google Maps directions to a place, for the ticket and event pages. */
-export const directionsUrl = (place: string) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;

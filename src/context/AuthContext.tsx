@@ -3,7 +3,10 @@ import { apiClient } from "../lib/api-client";
 import { clearGateEventId } from "../lib/gate-session";
 
 export interface LoginInput {
-  email: string;
+  /** Email address or username. */
+  identifier?: string;
+  email?: string;
+  username?: string;
   password?: string;
   [key: string]: unknown;
 }
@@ -36,6 +39,12 @@ export interface User {
   phoneNumber?: string | null;
   phone?: string | null;
   bio?: string | null;
+  socials?: Record<string, string | null> | null;
+  /** Organizer public profile. */
+  businessName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  website?: string | null;
   countryCode?: string | null;
   location?: string | null;
   role: "ATTENDEE" | "ORGANIZER" | "SCANNER" | "ADMIN" | string;

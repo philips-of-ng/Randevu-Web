@@ -1,5 +1,8 @@
-import React from "react";
+import React, { useRef } from "react";
 import { Link } from "react-router-dom";
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { responsiveImage } from "@/lib/images";
+import { formatDistance } from "@/lib/location";
 import {
   formatEventPlace,
   formatPriceFrom,
@@ -23,20 +26,61 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
   const soldOut = isEventSoldOut(event);
   const live = isEventHappeningNow(event);
   const price = formatPriceFrom(event);
+  const reduceMotion = useReducedMotion();
+
+  // A gentle tilt toward the pointer, like picking a flyer up off a table.
+  const ref = useRef<HTMLDivElement>(null);
+  const px = useMotionValue(0);
+  const py = useMotionValue(0);
+  const rotateX = useSpring(useTransform(py, [-0.5, 0.5], [5, -5]), { stiffness: 220, damping: 20 });
+  const rotateY = useSpring(useTransform(px, [-0.5, 0.5], [-6, 6]), { stiffness: 220, damping: 20 });
+  const onMove = (e: React.PointerEvent) => {
+    if (reduceMotion || e.pointerType !== "mouse" || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    px.set((e.clientX - r.left) / r.width - 0.5);
+    py.set((e.clientY - r.top) / r.height - 0.5);
+  };
+  const onLeave = () => {
+    px.set(0);
+    py.set(0);
+  };
+  const img = responsiveImage(event.flyerUrl, size === "lg" ? 360 : 300, "(min-width: 1024px) 22vw, (min-width: 768px) 27vw, (min-width: 640px) 36vw, 62vw", {
+    crop: "fill",
+    aspect: 0.8,
+  });
+  const distance = typeof event.distanceKm === "number" ? formatDistance(event.distanceKm) : null;
 
   return (
-    <div className={`group relative ${className}`}>
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className={`group relative ${className}`}
+    >
     <Link
       to={`/events/${encodeURIComponent(event.id)}`}
       className="block outline-none"
       aria-label={`${event.title}, ${parts ? `${parts.weekday} ${parts.day} ${parts.month}` : "date to be announced"}, ${formatEventPlace(event)}`}
     >
-      <div className="relative aspect-[4/5] overflow-hidden rounded-[6px] bg-neutral-900 ring-1 ring-white/[0.06] transition duration-300 group-hover:ring-white/20 group-focus-visible:ring-2 group-focus-visible:ring-[#E8202A]">
+      <motion.div
+        ref={ref}
+        onPointerMove={onMove}
+        onPointerLeave={onLeave}
+        style={{ rotateX, rotateY, transformPerspective: 900 }}
+        className="relative aspect-[4/5] overflow-hidden rounded-[6px] bg-neutral-900 ring-1 ring-white/[0.06] transition-shadow duration-300 group-hover:shadow-[0_30px_60px_-25px_rgba(232,32,42,0.45)] group-hover:ring-white/20 group-focus-visible:ring-2 group-focus-visible:ring-[#E8202A]"
+      >
         <img
-          src={event.flyerUrl}
+          {...img}
           alt=""
           loading="lazy"
-          className={`h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04] ${soldOut ? "grayscale-[60%]" : ""}`}
+          decoding="async"
+          className={`h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.05] ${soldOut ? "grayscale-[60%]" : ""}`}
+        />
+        {/* Light sweep on hover */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/15 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
         />
 
         {parts && (
@@ -63,13 +107,14 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
 
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
         <span className="absolute bottom-3 left-3 bg-white px-2 py-0.5 text-[11px] font-bold text-black">{price}</span>
-      </div>
+      </motion.div>
 
       <div className="mt-3 space-y-0.5">
         <h3 className={`line-clamp-2 font-serif leading-tight text-white decoration-[#E8202A] decoration-2 underline-offset-4 group-hover:underline ${size === "lg" ? "text-xl" : "text-[17px]"}`}>
           {event.title}
         </h3>
         <p className="truncate text-[12px] text-neutral-400">
+          {distance && <span className="font-semibold text-white">{distance} · </span>}
           {formatEventPlace(event)}
           {parts ? <span className="text-neutral-600"> · {parts.time}</span> : null}
         </p>
@@ -79,7 +124,7 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
       <div className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5]">
         <SaveButton event={event} className="pointer-events-auto absolute bottom-3 right-3" />
       </div>
-    </div>
+    </motion.div>
   );
 };
 
