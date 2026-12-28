@@ -41,10 +41,6 @@ to `index.html`:
 
 - Netlify and Cloudflare Pages: `public/_redirects` handles it.
 - Vercel: `vercel.json` handles it.
-- GitHub Pages: `.github/workflows/deploy.yml` builds on every push to `main`
-  and copies `index.html` to `404.html`. Use a custom domain. In the repository
-  settings add the variable `VITE_API_URL` and the secrets
-  `VITE_ADMIN_LOGIN_PATH` and `VITE_ADMIN_BASE_PATH`.
 - Anything else (nginx, S3 + CloudFront…): send unknown paths to `/index.html`
   with status 200.
 
