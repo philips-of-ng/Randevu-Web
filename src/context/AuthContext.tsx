@@ -45,6 +45,8 @@ export interface User {
   contactEmail?: string | null;
   contactPhone?: string | null;
   website?: string | null;
+  /** Email me when a host I follow posts a new event (default on). */
+  emailNewEvents?: boolean;
   countryCode?: string | null;
   location?: string | null;
   role: "ATTENDEE" | "ORGANIZER" | "SCANNER" | "ADMIN" | string;

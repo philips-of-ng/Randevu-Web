@@ -87,6 +87,7 @@ const HelpCenterPage = lazyPage(() => import("./features/support/pages/HelpCente
 const ContactSupportPage = lazyPage(() => import("./features/support/pages/ContactSupportPage"));
 const SupportRequestsPage = lazyPage(() => import("./features/support/pages/SupportRequestsPage"));
 const MessagesPage = lazyPage(() => import("./features/messages/pages/MessagesPage"));
+const NotificationsPage = lazyPage(() => import("./features/notifications/pages/NotificationsPage"));
 import {
   getDefaultRouteForUser,
   getPostLoginRoute,
@@ -287,6 +288,7 @@ export const App: React.FC = () => {
                 <Route path="/messages" element={<MessagesPage />} />
                 <Route path="/messages/:conversationId" element={<MessagesPage />} />
                 <Route path="/help/requests" element={<SupportRequestsPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
               </Route>
             </Route>
 

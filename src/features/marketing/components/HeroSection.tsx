@@ -143,7 +143,7 @@ export const HeroSection: React.FC = () => {
             className="hidden sm:block h-48 w-28 sm:h-56 sm:w-36 md:h-64 md:w-44 mb-8 sm:mb-12 shrink-0"
           >
             <HeroCard
-              imageSrc={images.peoplePartying}
+              imageSrc={images.heroConfetti}
               className="h-full w-full"
             />
           </motion.div>
@@ -154,7 +154,7 @@ export const HeroSection: React.FC = () => {
             className="h-44 w-28 xs:w-32 sm:h-52 sm:w-36 md:h-60 md:w-44 mb-4 sm:mb-6 shrink-0"
           >
             <HeroCard
-              imageSrc={images.peoplePartying5}
+              imageSrc={images.heroSparklers}
               className="h-full w-full"
             />
           </motion.div>
@@ -165,7 +165,7 @@ export const HeroSection: React.FC = () => {
             className="h-52 w-36 xs:w-40 sm:h-60 sm:w-44 md:h-72 md:w-48 mb-0 shrink-0"
           >
             <HeroCard
-              imageSrc={images.peoplePartying2}
+              imageSrc={images.heroDancers}
               className="h-full w-full"
             />
           </motion.div>
@@ -176,7 +176,7 @@ export const HeroSection: React.FC = () => {
             className="h-44 w-28 xs:w-32 sm:h-52 sm:w-36 md:h-60 md:w-44 mb-4 sm:mb-6 shrink-0"
           >
             <HeroCard
-              imageSrc={images.peoplePartying3}
+              imageSrc={images.heroFestival}
               className="h-full w-full"
             />
           </motion.div>
@@ -187,7 +187,7 @@ export const HeroSection: React.FC = () => {
             className="hidden sm:block h-48 w-28 sm:h-56 sm:w-36 md:h-64 md:w-44 mb-8 sm:mb-12 shrink-0"
           >
             <HeroCard
-              imageSrc={images.peoplePartying4}
+              imageSrc={images.heroCheering}
               className="h-full w-full"
             />
           </motion.div>

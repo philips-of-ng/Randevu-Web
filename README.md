@@ -65,8 +65,10 @@ These work without an account:
 | `/hosts/:id`, `/u/:username` | Host and member profiles. |
 | `/help`, `/help/contact` | Help Center and the support form. |
 
-Signed-in attendees also get `/messages` (talking to hosts) and `/help/requests`
-(their support history). Organizers have messages under `/organizer/messages`,
+Signed-in attendees also get `/messages` (talking to hosts), `/help/requests`
+(their support history) and `/notifications` (new events from hosts they follow,
+changes to events they have tickets for, and support replies; the bell in the
+header shows the unread count). Organizers have messages under `/organizer/messages`,
 and admins answer support requests in the console under `support`.
 
 ## Features that need the API configured
@@ -82,4 +84,5 @@ what isn't:
 - **Support email:** shown in the Help Center when the API sets one.
 
 After deploying a new API version, run `npx prisma migrate deploy` on it before
-using these pages; guest orders, profiles, messages and support all add tables.
+using these pages; guest orders, profiles, messages, support and notifications
+all add tables.

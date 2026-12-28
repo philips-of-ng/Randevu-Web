@@ -47,7 +47,7 @@ export const HostingSection: React.FC<HostingSectionProps> = ({
           whileInView={{ scale: 1, opacity: 0.4 }}
           viewport={{ once: true }}
           transition={{ duration: 1.4, ease: 'easeOut' }}
-          src={images.peoplePartying}
+          src={images.hostingStage}
           alt="Hosting events atmosphere"
           className="h-full w-full object-cover object-center filter brightness-75 contrast-125"
         />

@@ -65,7 +65,7 @@ export const CreateScreen: React.FC = () => (
 export const SellScreen: React.FC = () => (
   <div className="flex h-full flex-col bg-[#0b0b0c] text-left" aria-hidden="true">
     <div className="relative h-[42%] shrink-0 overflow-hidden">
-      <img src={images.peoplePartying2} alt="" className="h-full w-full object-cover" />
+      <img src={images.heroSparklers} alt="" className="h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0c] via-transparent to-black/40" />
       <div className="absolute left-0 top-10 flex flex-col items-center bg-[#f4efe6] px-2 py-1 text-black">
         <span className="text-[7px] font-extrabold uppercase tracking-[0.18em]">Sat</span>

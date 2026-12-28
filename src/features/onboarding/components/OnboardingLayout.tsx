@@ -17,8 +17,8 @@ export const OnboardingLayout: React.FC = () => {
       {/* Left Column: Fixed desktop visual banner */}
       <aside className="relative hidden w-1/2 overflow-hidden border-r border-neutral-900 lg:block lg:min-h-[100dvh]">
         <img
-          src={images.peoplePartying}
-          alt="People partying at Randevu event"
+          src={images.authPanel}
+          alt="People dancing at a party"
           className="h-full w-full object-cover object-center brightness-[0.7]"
         />
 

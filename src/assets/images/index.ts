@@ -1,16 +1,21 @@
-import peoplePartying from './people_partying.jpg';
-import peoplePartying2 from '/partying2.jpg'
-import peoplePartying3 from '/partying3.jpg'
-import peoplePartying4 from '/partying4.jpg'
-import peoplePartying5 from '/partying5.jpg'
-
+// Photos from Unsplash (free under the Unsplash License: https://unsplash.com/license).
+// Sources are listed in CREDITS.md next to this file.
+import heroConfetti from "./hero-confetti.webp";
+import heroSparklers from "./hero-sparklers.webp";
+import heroDancers from "./hero-dancers.webp";
+import heroFestival from "./hero-festival.webp";
+import heroCheering from "./hero-cheering.webp";
+import hostingStage from "./hosting-stage.webp";
+import authPanel from "./auth-panel.webp";
 
 export const images = {
-  peoplePartying,
-  peoplePartying2,
-  peoplePartying3,
-  peoplePartying4,
-  peoplePartying5
+  heroConfetti,
+  heroSparklers,
+  heroDancers,
+  heroFestival,
+  heroCheering,
+  hostingStage,
+  authPanel,
 } as const;
 
 export default images;
