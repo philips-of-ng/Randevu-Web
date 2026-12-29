@@ -275,6 +275,7 @@ export const GuestTicketsPage: React.FC = () => {
         currency: String(data.order.currency || "USD").toUpperCase(),
         refunded: data.tickets.length > 0 && data.tickets.every((t) => t.status === "REFUNDED"),
         lines: data.order.items.map((it) => ({ name: it.tier, quantity: it.quantity, unitPrice: it.unitPrice, subtotal: it.subtotal })),
+        serviceFee: data.order.platformFee,
         event: { id: data.event.id, title: data.event.title, venue: data.event.venue, city: data.event.city, startDate: data.event.startDate },
       },
     [data],
@@ -393,6 +394,12 @@ export const GuestTicketsPage: React.FC = () => {
                   <span className="tabular-nums text-white">{money(it.subtotal, data.order.currency.toUpperCase())}</span>
                 </li>
               ))}
+              {(data.order.platformFee ?? 0) > 0 && (
+                <li className="flex justify-between gap-3 text-neutral-300">
+                  <span>Service fee</span>
+                  <span className="tabular-nums text-white">{money(data.order.platformFee ?? 0, data.order.currency.toUpperCase())}</span>
+                </li>
+              )}
             </ul>
             <div className="mt-3 flex items-baseline justify-between">
               <span className="text-[13px] text-neutral-400">Total paid</span>

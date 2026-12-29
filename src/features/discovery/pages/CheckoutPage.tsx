@@ -8,6 +8,7 @@ import { formatMoney } from "../utils/publicEvents";
 import { useAuth } from "@/context/AuthContext";
 import { accessTokenFrom, rememberGuestOrder } from "@/features/guest/api";
 import { usePublicConfig } from "@/lib/publicConfig";
+import { formatPercent } from "@/lib/fees";
 
 /* ---------- Buyer details for checkout without an account ---------- */
 
@@ -76,6 +77,12 @@ interface ReservationView {
   id: string;
   eventId: string;
   items: LineItem[];
+  /** Ticket prices only. */
+  ticketSubtotal: number;
+  /** Platform fee added on top of the tickets (from the API). */
+  platformFee: number;
+  platformFeePercent?: number;
+  /** What the buyer pays: tickets + fee. */
   total: number;
   expiresAt?: string;
   ttlSecondsRemaining?: number;
@@ -103,7 +110,17 @@ function toView(rawRes: any, rawEvent?: any, fallbackId?: string): ReservationVi
       subtotal: typeof it?.subtotal === "number" ? it.subtotal : unitPrice * quantity,
     };
   });
-  const total = typeof data?.totalAmount === "number" ? data.totalAmount : items.reduce((s, i) => s + i.subtotal, 0);
+  const ticketSubtotal =
+    typeof data?.ticketSubtotal === "number"
+      ? data.ticketSubtotal
+      : typeof data?.totalAmount === "number"
+        ? data.totalAmount
+        : items.reduce((s, i) => s + i.subtotal, 0);
+  // The API adds the platform fee on top and returns what it will charge. Never guess a fee here:
+  // if the API sends none, the buyer isn't charged one.
+  const platformFee = typeof data?.platformFee === "number" && data.platformFee > 0 ? data.platformFee : 0;
+  const total =
+    typeof data?.totalDue === "number" ? data.totalDue : Math.round((ticketSubtotal + platformFee) * 100) / 100;
   const city = evt?.city || evt?.location?.city;
   const venue = evt?.venue || evt?.location?.streetAddress;
   const online = /^online$/i.test(city || "") || evt?.isVirtual || evt?.location?.isVirtual;
@@ -112,6 +129,9 @@ function toView(rawRes: any, rawEvent?: any, fallbackId?: string): ReservationVi
     id: data?.reservationId || data?.id || fallbackId || "",
     eventId: data?.eventId || evt?.id || "",
     items,
+    ticketSubtotal,
+    platformFee,
+    platformFeePercent: typeof data?.platformFeePercent === "number" ? data.platformFeePercent : undefined,
     total,
     expiresAt: data?.expiresAt,
     ttlSecondsRemaining: typeof data?.ttlSecondsRemaining === "number" ? data.ttlSecondsRemaining : undefined,
@@ -540,9 +560,16 @@ export const CheckoutPage: React.FC = () => {
                 <span className="tabular-nums text-white">{formatMoney(i.subtotal)}</span>
               </li>
             ))}
-            <li className="flex justify-between text-neutral-500">
-              <span>Booking fee</span>
-              <span>None</span>
+            <li className="flex justify-between gap-3 text-neutral-300">
+              <span>
+                Service fee
+                {reservation.platformFee > 0 && reservation.platformFeePercent !== undefined
+                  ? ` (${formatPercent(reservation.platformFeePercent)}%)`
+                  : ""}
+              </span>
+              <span className={reservation.platformFee > 0 ? "tabular-nums text-white" : "text-neutral-500"}>
+                {reservation.platformFee > 0 ? formatMoney(reservation.platformFee) : "None"}
+              </span>
             </li>
           </ul>
           <div className="mt-4 flex items-baseline justify-between">

@@ -341,7 +341,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
                 <h2 id="tickets-heading" className="font-serif text-3xl text-white">
                   Tickets
                 </h2>
-                <span className="text-[12px] text-neutral-500">No booking fees</span>
+                <span className="text-[12px] text-neutral-500">Service fee added at checkout</span>
               </div>
 
               {tiers.length === 0 ? (

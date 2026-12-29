@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { useAuth } from "@/context/AuthContext";
+import { formatPercent } from "@/lib/fees";
 
 interface PayoutTransaction {
   id: string;
@@ -49,7 +50,7 @@ const DEFAULT_SUMMARY: PayoutSummary = {
   totalNetEarnings: 0,
   totalGrossSales: 0,
   platformFeePercent: 12,
-  organizerSharePercent: 88,
+  organizerSharePercent: 100,
   transactions: [],
 };
 
@@ -130,9 +131,8 @@ export const PayoutsPage: React.FC = () => {
         totalNetEarnings: Number(raw.totalNetEarnings || 0),
         totalGrossSales: Number(raw.totalGrossSales || 0),
         platformFeePercent,
-        organizerSharePercent: Number(
-          raw.organizerSharePercent ?? Math.max(0, 100 - platformFeePercent)
-        ),
+        // The fee is added on top for buyers, so organizers keep the full ticket price.
+        organizerSharePercent: Number(raw.organizerSharePercent ?? 100),
         transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
       });
 
@@ -254,14 +254,14 @@ export const PayoutsPage: React.FC = () => {
     {
       k: "Your earnings",
       v: formatMoney(summary.totalNetEarnings),
-      sub: `${summary.organizerSharePercent}% of ${formatMoney(summary.totalGrossSales)} in sales`,
+      sub: `The full ticket price on every sale`,
     },
     { k: "Available", v: formatMoney(summary.availableBalance), sub: "Stripe pays this out on its schedule" },
     { k: "Pending", v: formatMoney(summary.pendingBalance), sub: "Still inside Stripe's standard hold" },
     {
-      k: "Split",
-      v: `${summary.organizerSharePercent} / ${summary.platformFeePercent}`,
-      sub: `You keep ${summary.organizerSharePercent}%. Buyers pay the ticket price only.`,
+      k: "Service fee",
+      v: `${formatPercent(summary.platformFeePercent)}%`,
+      sub: "Added on top for buyers. You keep your ticket price.",
     },
   ];
 
@@ -325,7 +325,7 @@ export const PayoutsPage: React.FC = () => {
             {isFullyReady
               ? `Paid ticket sales settle straight to your Stripe account${
                   summary.stripeAccountId ? ` (${summary.stripeAccountId})` : ""
-                }, with your ${summary.organizerSharePercent}% split out on every order.`
+                }. Buyers pay the service fee on top, so you keep your full ticket price.`
               : summary.stripeAccountId
                 ? `Account ${summary.stripeAccountId} is linked, but Stripe still needs a few details before it can pay you.`
                 : "Connect Stripe to sell paid tickets. Free events work without it."}
@@ -404,14 +404,14 @@ export const PayoutsPage: React.FC = () => {
           <p className="border border-dashed border-white/10 px-6 py-12 text-center text-[13px] text-neutral-500">
             {loading
               ? "Loading…"
-              : `No paid orders yet. Each sale shows up here with your ${summary.organizerSharePercent}% share.`}
+              : "No paid orders yet. Each sale shows up here with what the buyer paid and what you get."}
           </p>
         ) : (
           <div className="overflow-x-auto border border-white/10">
             <table className="w-full min-w-[720px] text-left">
               <thead>
                 <tr className="border-b border-white/10">
-                  {["Event", "Buyer", "Gross", `Fee ${summary.platformFeePercent}%`, "You get", "Date"].map((h, i) => (
+                  {["Event", "Buyer", "Buyer paid", "Service fee", "You get", "Date"].map((h, i) => (
                     <th key={h} className={`px-5 py-3 ${labelCls} ${i >= 2 && i <= 4 ? "text-right" : ""}`}>
                       {h}
                     </th>

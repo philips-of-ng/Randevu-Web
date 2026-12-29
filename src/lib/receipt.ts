@@ -7,6 +7,8 @@ export interface ReceiptOrder {
   currency: string;
   refunded: boolean;
   lines: Array<{ name: string; quantity: number; unitPrice: number; subtotal: number }>;
+  /** Service fee paid on top of the tickets. Left out: whatever the total adds beyond the ticket lines. */
+  serviceFee?: number;
   event: { id: string; title: string; venue?: string; city?: string; startDate?: string };
 }
 
@@ -15,6 +17,13 @@ export const money = (n: number, currency: string) =>
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** The platform fee added on top of the tickets (0 for older orders and free tickets). */
+export function serviceFeeOf(o: Pick<ReceiptOrder, "total" | "lines" | "serviceFee">): number {
+  if (typeof o.serviceFee === "number") return Math.max(0, o.serviceFee);
+  const tickets = o.lines.reduce((sum, l) => sum + Math.round((Number(l.subtotal) || 0) * 100), 0);
+  return Math.max(0, Math.round((Number(o.total) || 0) * 100) - tickets) / 100;
+}
 
 /** Opens a printable receipt; the browser's print dialog can also save it as PDF. */
 export function printReceipt(o: ReceiptOrder, buyer: { name: string; email: string }) {
@@ -29,6 +38,10 @@ export function printReceipt(o: ReceiptOrder, buyer: { name: string; email: stri
         `<tr><td>${l.quantity} × ${esc(l.name)}</td><td class="r">${money(l.unitPrice, o.currency)}</td><td class="r">${money(l.subtotal, o.currency)}</td></tr>`,
     )
     .join("");
+  const fee = serviceFeeOf(o);
+  const feeRow = fee > 0
+    ? `<tr><td>Service fee</td><td></td><td class="r">${money(fee, o.currency)}</td></tr>`
+    : "";
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(o.id.slice(0, 8))}</title>
 <style>
 body{font-family:Manrope,Arial,sans-serif;color:#111;max-width:620px;margin:40px auto;padding:0 24px}
@@ -48,7 +61,7 @@ td{padding:10px 0;border-bottom:1px solid #eee}.r{text-align:right}
 ${o.refunded ? '<div class="stamp">REFUNDED</div>' : ""}
 <div class="box"><strong>${esc(o.event.title)}</strong><br>${esc(when)}<br>${esc([o.event.venue, o.event.city].filter(Boolean).join(", "))}</div>
 <table><thead><tr><th>Item</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
-<tbody>${rows}<tr class="total"><td>Total</td><td></td><td class="r">${money(o.total, o.currency)}</td></tr></tbody></table>
+<tbody>${rows}${feeRow}<tr class="total"><td>Total</td><td></td><td class="r">${money(o.total, o.currency)}</td></tr></tbody></table>
 <p class="muted" style="margin-top:28px">Billed to ${esc(buyer.name)} (${esc(buyer.email)}). Card payments are processed by Stripe.</p>
 <button onclick="window.print()" style="margin-top:20px;padding:12px 20px;background:#E8202A;color:#fff;border:0;font-weight:700;cursor:pointer">Print or save as PDF</button>
 </body></html>`);
