@@ -39,8 +39,6 @@ The app must be served from the **root of its own domain** (for example
 `https://randevu.example.com/`, not a sub-folder). Every route has to fall back
 to `index.html`:
 
-- Netlify and Cloudflare Pages: `public/_redirects` handles it.
-- Vercel: `vercel.json` handles it.
 - Anything else (nginx, S3 + CloudFront…): send unknown paths to `/index.html`
   with status 200.
 
