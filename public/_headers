@@ -1,0 +1,5 @@
+# Netlify and Cloudflare Pages. The URL carries payment session ids, so keep it
+# out of search engines and don't leak it as a referrer.
+/app-return
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer

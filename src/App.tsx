@@ -87,6 +87,7 @@ const HelpCenterPage = lazyPage(() => import("./features/support/pages/HelpCente
 const TermsPage = lazyPage(() => import("./features/legal/LegalPages").then((m) => ({ default: m.TermsPage })));
 const PrivacyPage = lazyPage(() => import("./features/legal/LegalPages").then((m) => ({ default: m.PrivacyPage })));
 const SmsOptInPage = lazyPage(() => import("./features/legal/SmsOptInPage"));
+const AppReturnPage = lazyPage(() => import("./features/app-return/AppReturnPage"));
 const ContactSupportPage = lazyPage(() => import("./features/support/pages/ContactSupportPage"));
 const SupportRequestsPage = lazyPage(() => import("./features/support/pages/SupportRequestsPage"));
 const MessagesPage = lazyPage(() => import("./features/messages/pages/MessagesPage"));
@@ -264,6 +265,8 @@ export const App: React.FC = () => {
             {/* Smart Root & Login: Automatically redirects authenticated users to their portal */}
             <Route path="/" element={<RootRouteHandler />} />
             <Route path="/login" element={<GuestOnlyLoginRoute />} />
+            {/* Stripe hands mobile-app buyers back here; it forwards them into the app. */}
+            <Route path="/app-return" element={<AppReturnPage />} />
 
             {/* Public: anyone can browse, buy without an account, and open their tickets from the link we send. */}
             <Route element={<AttendeeLayout />}>
