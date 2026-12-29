@@ -21,6 +21,60 @@ export const SmsConsentText: React.FC<{ className?: string }> = ({ className = "
   </span>
 );
 
+/** The opt-in box itself, without saving. Used by the account setting and the public /sms-opt-in page. */
+export const SmsOptInCard: React.FC<{
+  phone: string;
+  optedIn: boolean;
+  since?: Date | null;
+  saving?: boolean;
+  error?: string | null;
+  onToggle: (next: boolean) => void;
+  className?: string;
+}> = ({ phone, optedIn, since = null, saving = false, error = null, onToggle, className = "" }) => (
+  <div className={`border border-white/10 bg-white/[0.02] p-5 ${className}`}>
+    <div className="flex items-start gap-3">
+      <MessageSquareText className="mt-0.5 h-5 w-5 shrink-0 text-[#ff4d55]" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-semibold text-white">Text message alerts</p>
+        <p className="mt-1 text-[13px] text-neutral-400">
+          {phone ? (
+            <>
+              We'll text <span className="font-semibold text-white">{phone}</span>.
+            </>
+          ) : (
+            "Add a phone number to your account to turn these on."
+          )}
+        </p>
+
+        <label className={`mt-4 flex items-start gap-3 text-[13px] leading-relaxed text-neutral-300 ${phone ? "cursor-pointer" : "opacity-60"}`}>
+          <input
+            type="checkbox"
+            checked={optedIn}
+            disabled={saving || (!phone && !optedIn)}
+            onChange={(e) => onToggle(e.target.checked)}
+            className="mt-1 h-4 w-4 shrink-0 accent-[#E8202A]"
+            aria-describedby="sms-status"
+          />
+          <SmsConsentText />
+        </label>
+
+        <p id="sms-status" className="mt-3 text-[12px] text-neutral-500" aria-live="polite">
+          {saving
+            ? "Saving…"
+            : optedIn
+              ? `You're opted in${since && !Number.isNaN(since.getTime()) ? ` since ${since.toLocaleDateString()}` : ""}. Untick the box or reply STOP to any message to opt out.`
+              : "You're not receiving text messages."}
+        </p>
+        {error && (
+          <p role="alert" className="mt-2 text-[12px] text-[#ff4d55]">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  </div>
+);
+
 /** Account setting: opt in or out of SMS notifications. Saved with PATCH /auth/me { smsOptIn }. */
 const SmsOptIn: React.FC<{ className?: string }> = ({ className = "" }) => {
   const { user, refetchUser } = useAuth();
@@ -49,50 +103,7 @@ const SmsOptIn: React.FC<{ className?: string }> = ({ className = "" }) => {
     }
   };
 
-  return (
-    <div className={`border border-white/10 bg-white/[0.02] p-5 ${className}`}>
-      <div className="flex items-start gap-3">
-        <MessageSquareText className="mt-0.5 h-5 w-5 shrink-0 text-[#ff4d55]" />
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-white">Text message alerts</p>
-          <p className="mt-1 text-[13px] text-neutral-400">
-            {phone ? (
-              <>
-                We'll text <span className="font-semibold text-white">{phone}</span>.
-              </>
-            ) : (
-              "Add a phone number to your account to turn these on."
-            )}
-          </p>
-
-          <label className={`mt-4 flex items-start gap-3 text-[13px] leading-relaxed text-neutral-300 ${phone ? "cursor-pointer" : "opacity-60"}`}>
-            <input
-              type="checkbox"
-              checked={optedIn}
-              disabled={saving || (!phone && !optedIn)}
-              onChange={(e) => toggle(e.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0 accent-[#E8202A]"
-              aria-describedby="sms-status"
-            />
-            <SmsConsentText />
-          </label>
-
-          <p id="sms-status" className="mt-3 text-[12px] text-neutral-500" aria-live="polite">
-            {saving
-              ? "Saving…"
-              : optedIn
-                ? `You're opted in${since && !Number.isNaN(since.getTime()) ? ` since ${since.toLocaleDateString()}` : ""}. Untick the box or reply STOP to any message to opt out.`
-                : "You're not receiving text messages."}
-          </p>
-          {error && (
-            <p role="alert" className="mt-2 text-[12px] text-[#ff4d55]">
-              {error}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  return <SmsOptInCard phone={phone} optedIn={optedIn} since={since} saving={saving} error={error} onToggle={toggle} className={className} />;
 };
 
 export default SmsOptIn;

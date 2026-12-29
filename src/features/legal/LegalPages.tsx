@@ -55,6 +55,9 @@ const Shell: React.FC<{ title: string; children: React.ReactNode }> = ({ title, 
         <Link to="/terms#sms" className="text-neutral-400 hover:text-white">
           SMS Terms
         </Link>
+        <Link to="/sms-opt-in" className="text-neutral-400 hover:text-white">
+          SMS opt-in
+        </Link>
       </nav>
       {children}
     </article>
