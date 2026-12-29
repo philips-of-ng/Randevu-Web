@@ -31,7 +31,7 @@ export const Footer: React.FC = () => {
 
   return (
     <footer className="w-full border-t border-neutral-900 bg-[#050506] font-sans text-neutral-400">
-      <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
         {/* Top Row: Brand & Multi-column Links */}
         <motion.div
           variants={footerContainerVariants}
@@ -50,7 +50,7 @@ export const Footer: React.FC = () => {
             {/* Platform Operational Status */}
             <motion.div
               whileHover={{ scale: 1.02 }}
-              className="mt-6 inline-flex cursor-default items-center gap-2 rounded-full border border-neutral-800 bg-[#121214] px-3 py-1 text-[11px] text-neutral-300 transition-colors hover:border-neutral-700"
+              className="mt-6 inline-flex cursor-default items-center gap-2 rounded-[4px] border border-neutral-800 bg-[#121214] px-3 py-1 text-[11px] text-neutral-300 transition-colors hover:border-neutral-700"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Systems operational</span>

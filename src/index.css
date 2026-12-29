@@ -65,6 +65,39 @@ body {
   to { width: 100%; }
 }
 
+/* Landing page poster row. Everything here moves with transform and opacity only. */
+@keyframes poster-drop {
+  from { opacity: 0; transform: translate3d(0, -72px, 0) rotate(-7deg); }
+  55% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+.poster-drop { animation: poster-drop 0.75s cubic-bezier(0.22, 1.25, 0.36, 1) both; }
+
+.poster-tilt {
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .group:hover > .poster-tilt { transform: translate3d(0, -14px, 0) rotate(0deg) scale(1.04); }
+}
+.group:focus-visible > .poster-tilt { transform: translate3d(0, -14px, 0) rotate(0deg) scale(1.04); }
+
+/* Ticket-stub tag: a half-circle notch bitten out of its right edge. */
+.ticket-stub {
+  -webkit-mask: radial-gradient(circle 3.5px at 100% 50%, #0000 97%, #000);
+  mask: radial-gradient(circle 3.5px at 100% 50%, #0000 97%, #000);
+}
+
+/* Perforation: a row of half holes along one edge, in the page colour. */
+.perf-right, .perf-left, .perf-bottom, .perf-top { position: absolute; pointer-events: none; }
+.perf-right { top: 0; right: 0; bottom: 0; width: 6px; background: radial-gradient(circle at 100% 50%, #0b0b0c 4px, transparent 4.5px) 0 0 / 6px 16px repeat-y; }
+.perf-left { top: 0; left: 0; bottom: 0; width: 6px; background: radial-gradient(circle at 0 50%, #0b0b0c 4px, transparent 4.5px) 0 0 / 6px 16px repeat-y; }
+.perf-bottom { left: 0; right: 0; bottom: 0; height: 6px; background: radial-gradient(circle at 50% 100%, #0b0b0c 4px, transparent 4.5px) 0 0 / 16px 6px repeat-x; }
+.perf-top { left: 0; right: 0; top: 0; height: 6px; background: radial-gradient(circle at 50% 0, #0b0b0c 4px, transparent 4.5px) 0 0 / 16px 6px repeat-x; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee { animation: none; }
+  .poster-drop { animation: none; }
+  .poster-tilt { transition: none; }
+  .group:hover > .poster-tilt, .group:focus-visible > .poster-tilt { transform: rotate(var(--tilt, 0deg)); }
 }

@@ -8,7 +8,7 @@ import Footer from '../components/Footer'
 
 const LandingPage = () => {
   return (
-    <div>
+    <div className="min-h-screen bg-[#0b0b0c] text-white">
       <Navbar />
       <HeroSection />
       <HostingSection />

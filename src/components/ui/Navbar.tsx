@@ -1,93 +1,38 @@
-import React, { useState } from 'react';
-import BrandPill from './BrandPill';
-import DarkOutlineButton from './DarkOutlineButton';
-import GlowRedButton from './GlowRedButton';
-import { useNavigate } from 'react-router-dom';
+import React from "react";
+import { Link, NavLink } from "react-router-dom";
+import Logo from "./Logo";
 
-export const Navbar: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const navigate = useNavigate();
+const LINKS = [
+  { label: "Discover", to: "/events" },
+  { label: "My tickets", to: "/tickets/find" },
+  { label: "Help", to: "/help" },
+  { label: "Host an event", to: "/onboarding" },
+];
 
-  return (
-    <header className="sticky top-0 z-50 w-full border-b border-neutral-900/80 bg-black/85 px-4 py-3 backdrop-blur-xl sm:px-8">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-        <BrandPill
-          onMenuToggle={() => setIsOpen((prev) => !prev)}
-        />
+/** Landing page header. Matches the signed-out header on Discover. Only signed-out visitors see the landing page. */
+export const Navbar: React.FC = () => (
+  <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#0b0b0c]/85 backdrop-blur-xl">
+    <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+      <Logo to="/" />
 
-        <div className="hidden md:flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/events')}
-            className="cursor-pointer px-3 py-2 text-sm font-semibold text-neutral-300 transition-colors hover:text-white"
-          >
-            Browse events
-          </button>
-          <DarkOutlineButton
-            label="Log in"
-            icon={
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                <polyline points="10 17 15 12 10 7" />
-                <line x1="15" x2="3" y1="12" y2="12" />
-              </svg>
-            }
-            onClick={() => navigate('/login')}
-          />
-          <DarkOutlineButton
-            label="Sign Up"
-            icon={
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            }
-            onClick={() => navigate('/onboarding')}
-          />
-          <GlowRedButton label="Host an Event" onClick={() => navigate('/onboarding')} />
-        </div>
-
-        <div className="flex md:hidden items-center">
-          <GlowRedButton
-            label="Host"
-            className="!px-3 !py-1.5 !text-xs"
-            onClick={() => navigate('/onboarding')}
-          />
-        </div>
+      <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
+        {LINKS.map((item) => (
+          <NavLink key={item.label} to={item.to} className="py-1 text-[13px] font-semibold tracking-wide text-neutral-400 transition-colors hover:text-white">
+            {item.label}
+          </NavLink>
+        ))}
       </nav>
 
-      {isOpen && (
-        <div className="md:hidden mt-3 pt-3 border-t border-neutral-800 flex flex-col gap-2.5">
-          <DarkOutlineButton
-            label="Browse events"
-            className="w-full justify-center py-2.5"
-            onClick={() => { navigate('/events'); setIsOpen(false); }}
-          />
-          <DarkOutlineButton
-            label="Log in"
-            className="w-full justify-center py-2.5"
-            icon={
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                <polyline points="10 17 15 12 10 7" />
-                <line x1="15" x2="3" y1="12" y2="12" />
-              </svg>
-            }
-            onClick={() => { navigate('/login'); setIsOpen(false); }}
-          />
-          <DarkOutlineButton
-            label="Sign Up"
-            className="w-full justify-center py-2.5"
-            icon={
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            }
-            onClick={() => { navigate('/onboarding'); setIsOpen(false); }}
-          />
-        </div>
-      )}
-    </header>
-  );
-};
+      <div className="flex items-center gap-2">
+        <Link to="/login" className="px-3 py-2 text-[13px] font-semibold text-neutral-300 transition hover:text-white">
+          Log in
+        </Link>
+        <Link to="/onboarding" className="bg-white px-4 py-2 text-[13px] font-bold text-black transition hover:bg-[#E8202A] hover:text-white">
+          Sign up
+        </Link>
+      </div>
+    </div>
+  </header>
+);
 
 export default Navbar;

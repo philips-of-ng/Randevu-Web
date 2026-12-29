@@ -33,12 +33,8 @@ const mockupContainerVariants: Variants = {
 
 export const FeaturesShowcaseSection: React.FC = () => {
   return (
-    <section className="relative w-full overflow-hidden bg-black px-5 py-20 text-white sm:px-8 sm:py-32">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
-      <div className="pointer-events-none absolute -left-48 top-1/4 h-[500px] w-[500px] rounded-full bg-[#E8202A]/[0.05] blur-[120px]" />
-      <div className="pointer-events-none absolute -right-48 top-2/3 h-[500px] w-[500px] rounded-full bg-amber-500/[0.04] blur-[120px]" />
-
-      <div className="relative mx-auto flex max-w-6xl flex-col gap-24 sm:gap-36 lg:gap-44">
+    <section className="relative w-full overflow-hidden border-t border-white/[0.06] bg-[#0b0b0c] py-20 text-white sm:py-32">
+      <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-24 px-4 sm:gap-36 sm:px-6 lg:gap-44">
 
         {/* Feature Block 1: Text Left | Mockup Right */}
         <motion.div

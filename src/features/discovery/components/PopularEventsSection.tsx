@@ -2,32 +2,18 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CalendarX2, RefreshCw } from "lucide-react";
-import EventCard from "./EventCard";
+import PosterCard, { PosterSkeleton } from "./ui/PosterCard";
+import { CONTAINER, Reveal } from "@/features/marketing/components/landing-ui";
 import EventFilters from "./EventFilters";
 import {
   eventMatchesLocation,
   eventOccursOn,
   fetchPublicEvents,
-  formatEventPlace,
-  formatEventWhen,
-  isEventHappeningNow,
   isEventOver,
-  isEventSoldOut,
 } from "../utils/publicEvents";
 
 const MAX_CARDS = 8;
 const NO_DATE = "Select Date";
-
-const CardSkeleton: React.FC = () => (
-  <div className="flex flex-col" aria-hidden="true">
-    <div className="aspect-[4/5] w-full animate-pulse rounded-[1.75rem] border border-neutral-800/80 bg-neutral-900" />
-    <div className="mt-3.5 space-y-2 px-1">
-      <div className="h-4 w-3/4 animate-pulse rounded bg-neutral-800" />
-      <div className="h-3 w-1/2 animate-pulse rounded bg-neutral-900" />
-      <div className="h-3 w-1/3 animate-pulse rounded bg-neutral-900" />
-    </div>
-  </div>
-);
 
 export const PopularEventsSection: React.FC = () => {
   const navigate = useNavigate();
@@ -61,22 +47,20 @@ export const PopularEventsSection: React.FC = () => {
     setSelectedDate(NO_DATE);
   };
 
-  const now = new Date();
   const visible = filteredEvents.slice(0, MAX_CARDS);
 
-  return (
-    <section id="events" className="relative w-full overflow-hidden bg-black px-4 py-16 text-white sm:px-8 sm:py-24">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-500/40 to-transparent" />
-      <div className="mx-auto max-w-7xl">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">Discover the vibe</p>
-          <h2 className="mt-3 font-serif text-3xl font-normal tracking-tight sm:text-5xl md:text-6xl">
-            Upcoming events near you.
-          </h2>
-          <p className="mt-4 text-sm text-neutral-400">Find what's on, pick a date, and grab your tickets before they're gone.</p>
-        </div>
+  const box = "mx-auto mt-12 flex max-w-md flex-col items-center border border-white/10 bg-white/[0.02] px-6 py-10 text-center";
+  const smallBtn = "mt-5 inline-flex cursor-pointer items-center gap-2 border border-white/20 px-4 py-2.5 text-[12px] font-bold text-white transition-colors hover:border-white disabled:opacity-60";
 
-        <div className="mt-8 flex justify-center sm:mt-10">
+  return (
+    <section id="events" className="relative w-full border-t border-white/[0.06] bg-[#0b0b0c] py-16 text-white sm:py-24">
+      <Reveal className={CONTAINER}>
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.22em] text-[#E8202A]">Discover the vibe</p>
+            <h2 className="font-serif text-3xl leading-none text-white sm:text-[2.6rem]">Upcoming events near you</h2>
+            <p className="mt-3 text-[14px] text-neutral-400">Find what's on, pick a date, and grab your tickets before they're gone.</p>
+          </div>
           <EventFilters
             locationValue={selectedLocation}
             onLocationChange={setSelectedLocation}
@@ -88,48 +72,39 @@ export const PopularEventsSection: React.FC = () => {
 
         <div aria-live="polite">
           {isLoading ? (
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-14 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+            <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <CardSkeleton key={i} />
+                <PosterSkeleton key={i} />
               ))}
             </div>
           ) : isError ? (
-            <div className="mx-auto mt-12 flex max-w-md flex-col items-center rounded-3xl border border-neutral-800 bg-neutral-950 px-6 py-10 text-center">
+            <div className={box}>
               <p className="text-sm font-semibold text-white">We couldn't load events right now.</p>
               <p className="mt-1 text-xs text-neutral-400">Check your connection and try again.</p>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:border-neutral-500 disabled:opacity-60"
-              >
+              <button type="button" onClick={() => refetch()} disabled={isFetching} className={smallBtn}>
                 <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
                 Try again
               </button>
             </div>
           ) : visible.length === 0 ? (
-            <div className="mx-auto mt-12 flex max-w-md flex-col items-center rounded-3xl border border-neutral-800 bg-neutral-950 px-6 py-10 text-center">
+            <div className={box}>
               <CalendarX2 className="h-8 w-8 text-neutral-500" />
               {hasFilters ? (
                 <>
                   <p className="mt-4 text-sm font-semibold text-white">No events match those filters.</p>
                   <p className="mt-1 text-xs text-neutral-400">Try another city or date.</p>
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="mt-5 cursor-pointer rounded-full border border-neutral-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:border-neutral-500"
-                  >
+                  <button type="button" onClick={clearFilters} className={smallBtn}>
                     Clear filters
                   </button>
                 </>
               ) : (
                 <>
                   <p className="mt-4 text-sm font-semibold text-white">No upcoming events yet.</p>
-                  <p className="mt-1 text-xs text-neutral-400">Hosting something? Be the first to list it on Randevu.</p>
+                  <p className="mt-1 text-xs text-neutral-400">Hosting something? Be the first to list it on Randévu.</p>
                   <button
                     type="button"
                     onClick={() => navigate("/onboarding")}
-                    className="mt-5 cursor-pointer rounded-full bg-[#E8202A] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+                    className="mt-5 cursor-pointer bg-white px-4 py-2.5 text-[12px] font-bold text-black transition-colors hover:bg-[#E8202A] hover:text-white"
                   >
                     Host an event
                   </button>
@@ -138,36 +113,25 @@ export const PopularEventsSection: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="mt-8 grid grid-cols-2 gap-3 sm:mt-14 sm:gap-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+              <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
                 {visible.map((evt) => (
-                  <EventCard
-                    key={evt.id}
-                    event={{
-                      id: evt.id,
-                      title: evt.title,
-                      image: evt.flyerUrl,
-                      date: formatEventWhen(evt),
-                      location: formatEventPlace(evt),
-                      status: isEventSoldOut(evt) ? "SOLD OUT" : isEventHappeningNow(evt, now) ? "LIVE" : undefined,
-                    }}
-                    onClick={() => navigate(`/events/${encodeURIComponent(evt.id)}`)}
-                  />
+                  <PosterCard key={evt.id} event={evt} />
                 ))}
               </div>
-              <div className="mt-10 flex justify-center">
+              <div className="mt-12 flex justify-center">
                 <button
                   type="button"
                   onClick={() => navigate("/events")}
-                  className="group inline-flex cursor-pointer items-center gap-2 rounded-full border border-neutral-700 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:border-neutral-500"
+                  className="group inline-flex cursor-pointer items-center gap-2 bg-white px-5 py-3 text-[13px] font-bold text-black transition-colors hover:bg-[#E8202A] hover:text-white"
                 >
                   {filteredEvents.length > MAX_CARDS ? `See all ${filteredEvents.length} events` : "Explore all events"}
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </div>
             </>
           )}
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 };

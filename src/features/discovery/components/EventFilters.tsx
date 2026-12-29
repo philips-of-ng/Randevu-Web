@@ -51,7 +51,7 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
           onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
           onChange={(e) => onLocationChange(e.target.value)}
           placeholder="Type location (e.g. Ibadan)"
-          className="w-full rounded-2xl border border-neutral-800 bg-[#141416] py-2.5 pl-10 pr-8 text-xs font-medium text-white placeholder-neutral-500 outline-none transition-colors focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
+          className="w-full rounded-[4px] border border-neutral-800 bg-[#141416] py-2.5 pl-10 pr-8 text-xs font-medium text-white placeholder-neutral-500 outline-none transition-colors focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30"
         />
         {locationValue && (
           <button
@@ -68,7 +68,7 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
         )}
 
         {showSuggestions && !locationValue && (
-          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 flex flex-wrap gap-1.5 rounded-2xl border border-neutral-800 bg-[#141416] p-2.5 shadow-xl">
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-40 flex flex-wrap gap-1.5 rounded-[4px] border border-neutral-800 bg-[#141416] p-2.5 shadow-xl">
             {SUGGESTED_LOCATIONS.map((city) => (
               <button
                 key={city}
@@ -78,7 +78,7 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
                   onLocationChange(city);
                   setShowSuggestions(false);
                 }}
-                className="rounded-full border border-neutral-800 bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
+                className="rounded-[3px] border border-neutral-800 bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors cursor-pointer"
               >
                 {city}
               </button>
@@ -90,7 +90,7 @@ export const EventFilters: React.FC<EventFiltersProps> = ({
       {/* Full-Area Clickable Date Input */}
       <div
         onClick={openDatePicker}
-        className="relative flex-1 sm:w-48 flex items-center rounded-2xl border border-neutral-800 bg-[#141416] px-3.5 py-2.5 text-xs font-medium text-white hover:border-red-500/40 focus-within:border-red-500/50 transition-colors cursor-pointer"
+        className="relative flex-1 sm:w-48 flex items-center rounded-[4px] border border-neutral-800 bg-[#141416] px-3.5 py-2.5 text-xs font-medium text-white hover:border-red-500/40 focus-within:border-red-500/50 transition-colors cursor-pointer"
       >
         <Calendar className="pointer-events-none mr-2.5 h-4 w-4 shrink-0 text-rose-400" />
         <input
