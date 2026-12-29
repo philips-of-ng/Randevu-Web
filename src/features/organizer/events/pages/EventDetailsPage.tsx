@@ -64,8 +64,6 @@ interface EventAnalytics {
   totalCheckedIn?: number;
 }
 
-/** Organizers keep 88%; the 12% platform fee comes out of their share. */
-const ORGANIZER_SHARE = 0.88;
 
 type Lifecycle = "live" | "draft" | "past" | "cancelled";
 const STATUS_STYLE: Record<Lifecycle, { label: string; cls: string }> = {
@@ -376,7 +374,8 @@ export const EventDetailsPage: React.FC = () => {
         ticketsSold: sold,
         totalCapacity: capacity,
         grossRevenue: gross,
-        netPayout: Number((gross * ORGANIZER_SHARE).toFixed(2)),
+        // The platform fee is added on top for buyers, so organizers keep the full ticket price.
+        netPayout: Number(gross.toFixed(2)),
         percentageSold: capacity > 0 ? Math.min(100, Math.round((sold / capacity) * 100)) : 0,
         checkedIn: inCount,
       };
@@ -466,7 +465,7 @@ export const EventDetailsPage: React.FC = () => {
 
   const stats = [
     { k: "Gross sales", v: money(grossRevenue), sub: `${analytics?.totalOrders ?? "—"} orders` },
-    { k: "Your payout", v: money(netPayout), sub: "After the 12% platform fee" },
+    { k: "Your payout", v: money(netPayout), sub: "Buyers pay the service fee on top" },
     {
       k: "Sold",
       v: `${ticketsSold.toLocaleString()}`,

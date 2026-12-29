@@ -25,7 +25,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: "Are there booking fees?",
-        a: "The price you see on the event page is the price you pay. Any fee is shown on the checkout page before you pay.",
+        a: "A small service fee is added on top of the ticket price. You'll see the ticket price, the fee and your total on the checkout page before you pay.",
       },
     ],
   },

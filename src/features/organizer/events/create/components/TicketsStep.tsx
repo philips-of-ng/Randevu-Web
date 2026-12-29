@@ -8,8 +8,8 @@ import { getEventWindow, getSalesWindow, toDateInput, toTimeInput } from "../lib
 import { MAX_PER_ORDER_LIMIT, TIER_DESCRIPTION_MAX, TIER_NAME_MAX, tierPrice } from "../lib/validation";
 import { ChoiceCards, DateTimeField, Field, FieldError, Section, TextInput, Toggle, inputClass, stepMotion } from "./FormKit";
 import { SalesTimeline } from "./SalesTimeline";
-
-export const PLATFORM_FEE_RATE = 0.12;
+import { usePublicConfig } from "@/lib/publicConfig";
+import { formatPercent, platformFeeFor } from "@/lib/fees";
 const money = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 interface Props {
@@ -20,6 +20,7 @@ interface Props {
 }
 
 export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady }) => {
+  const { platformFeePercent } = usePublicConfig();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const { start } = getEventWindow(form);
 
@@ -186,7 +187,8 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
               const hasErr = Object.keys(errors).some((k) => k.startsWith(`tier.${t.id}.`));
               const isOpen = !collapsed.has(t.id) || hasErr;
               const price = tierPrice(t);
-              const fee = price * PLATFORM_FEE_RATE;
+              // The fee is added on top for the buyer; the organizer keeps the full price.
+              const fee = platformFeeFor(price, platformFeePercent);
               return (
                 <motion.div
                   key={t.id}
@@ -293,16 +295,16 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                       {price > 0 && (
                         <div className="grid grid-cols-3 divide-x divide-neutral-800 border border-neutral-800 bg-black/30 text-xs">
                           <div className="p-3">
-                            <p className="text-neutral-500">Buyer pays</p>
-                            <p className="mt-0.5 font-semibold tabular-nums text-white">{money(price)}</p>
-                          </div>
-                          <div className="p-3">
-                            <p className="text-neutral-500">Platform fee (12%)</p>
-                            <p className="mt-0.5 font-semibold tabular-nums text-neutral-300">−{money(fee)}</p>
-                          </div>
-                          <div className="p-3">
                             <p className="text-neutral-500">You receive</p>
-                            <p className="mt-0.5 font-semibold tabular-nums text-emerald-400">{money(price - fee)}</p>
+                            <p className="mt-0.5 font-semibold tabular-nums text-emerald-400">{money(price)}</p>
+                          </div>
+                          <div className="p-3">
+                            <p className="text-neutral-500">Service fee ({formatPercent(platformFeePercent)}%, paid by buyer)</p>
+                            <p className="mt-0.5 font-semibold tabular-nums text-neutral-300">+{money(fee)}</p>
+                          </div>
+                          <div className="p-3">
+                            <p className="text-neutral-500">Buyer pays</p>
+                            <p className="mt-0.5 font-semibold tabular-nums text-white">{money(price + fee)}</p>
                           </div>
                         </div>
                       )}
@@ -371,7 +373,7 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
           {grossPotential > 0 && (
             <span>
               Sell out and you receive about{" "}
-              <span className="font-semibold tabular-nums text-emerald-400">{money(grossPotential * (1 - PLATFORM_FEE_RATE))}</span>
+              <span className="font-semibold tabular-nums text-emerald-400">{money(grossPotential)}</span>
             </span>
           )}
         </div>

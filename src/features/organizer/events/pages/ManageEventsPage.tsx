@@ -320,7 +320,7 @@ export const ManageEventsPage: React.FC = () => {
 
       {!isLoading && !isError && events.length > 0 && (
         <p className="text-[12px] text-neutral-500">
-          Gross sales are ticket price × tickets sold, before Randevu's fee. See Payouts for what you'll receive.
+          Gross sales are ticket price × tickets sold. Buyers pay Randevu's service fee on top, so you keep the ticket price. See Payouts for what you'll receive.
         </p>
       )}
     </div>
