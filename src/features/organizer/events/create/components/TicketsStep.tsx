@@ -95,6 +95,18 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
     });
   };
 
+  const enableEarlyBird = (t: TicketTierDraft, on: boolean) => {
+    if (!on) return setTier(t.id, { earlyBird: false });
+    const qty = parseInt(t.quantity, 10) || 0;
+    const regular = parseFloat(t.price);
+    setTier(t.id, {
+      earlyBird: true,
+      earlyBirdEnd: t.earlyBirdEnd || "sold",
+      earlyBirdCount: t.earlyBirdCount || (qty > 1 ? String(Math.max(1, Math.round(qty / 5))) : ""),
+      earlyBirdPrice: t.earlyBirdPrice || (regular > 0 ? String(Math.round(regular * 0.8 * 100) / 100) : ""),
+    });
+  };
+
   const totalCapacity = form.tiers.reduce((s, t) => s + (parseInt(t.quantity, 10) || 0), 0);
   const grossPotential = form.tiers.reduce((s, t) => s + tierPrice(t) * (parseInt(t.quantity, 10) || 0), 0);
   const anyPaid = form.tiers.some((t) => tierPrice(t) > 0);
@@ -349,6 +361,76 @@ export const TicketsStep: React.FC<Props> = ({ form, update, errors, stripeReady
                           </div>
                         )}
                       </div>
+
+                      {!t.isFree && (
+                        <div className="border border-neutral-800/80 p-3.5">
+                          <Toggle
+                            checked={Boolean(t.earlyBird)}
+                            onChange={(on) => enableEarlyBird(t, on)}
+                            label="Early bird price"
+                            description="A lower price for the first buyers. It switches to the regular price by itself. You can add more price steps later."
+                          />
+                          {t.earlyBird && (
+                            <div className="mt-4 space-y-4">
+                              <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+                                <Field label="Early bird price" required error={err("earlyBird")}>
+                                  <div className="relative">
+                                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-neutral-500">$</span>
+                                    <TextInput
+                                      inputMode="decimal"
+                                      value={t.earlyBirdPrice || ""}
+                                      onChange={(e) => setTier(t.id, { earlyBirdPrice: e.target.value.replace(/[^\d.]/g, "") })}
+                                      placeholder="15.00"
+                                      className="pl-7"
+                                      error={err("earlyBird")}
+                                    />
+                                  </div>
+                                </Field>
+                                <div>
+                                  <p className="mb-2 text-[13px] font-medium text-neutral-200">Ends</p>
+                                  <ChoiceCards
+                                    ariaLabel="When the early bird price ends"
+                                    value={t.earlyBirdEnd || "sold"}
+                                    onChange={(v) => setTier(t.id, { earlyBirdEnd: v as "sold" | "date" })}
+                                    options={[
+                                      { value: "sold", label: "After some tickets sell", description: "Like the first 50." },
+                                      { value: "date", label: "On a date", description: "Like one week before." },
+                                    ]}
+                                  />
+                                </div>
+                              </div>
+                              {(t.earlyBirdEnd || "sold") === "sold" ? (
+                                <label className="flex flex-wrap items-center gap-2 text-sm text-neutral-300">
+                                  The first
+                                  <input
+                                    inputMode="numeric"
+                                    aria-label="Tickets at the early bird price"
+                                    value={t.earlyBirdCount || ""}
+                                    onChange={(e) => setTier(t.id, { earlyBirdCount: e.target.value.replace(/\D/g, "") })}
+                                    className={`${inputClass} w-24 text-center tabular-nums`}
+                                  />
+                                  of {parseInt(t.quantity, 10) || 0} tickets are early bird.
+                                </label>
+                              ) : (
+                                <DateTimeField
+                                  label="Early bird ends"
+                                  date={t.earlyBirdDate || ""}
+                                  time={t.earlyBirdTime || ""}
+                                  minDate={toDateInput(new Date())}
+                                  onChange={({ date, time }) => setTier(t.id, { earlyBirdDate: date, earlyBirdTime: time })}
+                                  invalid={!!err("earlyBird")}
+                                />
+                              )}
+                              {!err("earlyBird") && parseFloat(t.earlyBirdPrice || "") > 0 && parseFloat(t.price) > 0 && (
+                                <p className="text-xs text-neutral-500">
+                                  Buyers see {money(parseFloat(t.earlyBirdPrice || "0"))} with the regular {money(parseFloat(t.price))} crossed out, then{" "}
+                                  {money(parseFloat(t.price))} after.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </motion.div>

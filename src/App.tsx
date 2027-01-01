@@ -51,6 +51,7 @@ const AdminLayout = lazyPage(() => import("./features/admin/layouts/AdminLayout"
 const AdminLoginPage = lazyPage(() => import("./features/admin/pages/AdminLoginPage"));
 const AdminAnalyticsPage = lazyPage(() => import("./features/admin/pages/AnalyticsPage"));
 const AdminEventsPage = lazyPage(() => import("./features/admin/pages/EventsPage"));
+const AdminHostsPage = lazyPage(() => import("./features/admin/pages/HostsPage"));
 const AdminOrdersPage = lazyPage(() => import("./features/admin/pages/OrdersPage"));
 const AdminOrganizersKycPage = lazyPage(() => import("./features/admin/pages/OrganizersKycPage"));
 const AdminOverviewPage = lazyPage(() => import("./features/admin/pages/OverviewPage"));
@@ -454,6 +455,7 @@ export const App: React.FC = () => {
                 <Route index element={<Navigate to="overview" replace />} />
                 <Route path="overview" element={<AdminOverviewPage />} />
                 <Route path="events" element={<AdminEventsPage />} />
+                <Route path="hosts" element={<AdminHostsPage />} />
                 <Route path="orders" element={<AdminOrdersPage />} />
                 <Route path="tickets" element={<AdminTicketsPage />} />
                 <Route path="organizers" element={<AdminOrganizersKycPage />} />

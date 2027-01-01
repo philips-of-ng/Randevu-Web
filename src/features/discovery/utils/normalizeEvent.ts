@@ -43,6 +43,13 @@ export function normalizeBackendEvent(raw: any) {
     maxPerOrder: typeof t.maxPerOrder === "number" ? t.maxPerOrder : undefined,
     salesStart: t.salesStart || undefined,
     salesEnd: t.salesEnd || undefined,
+    // Early bird and later prices: `price` is what it costs now.
+    regularPrice: typeof t.regularPrice === "number" ? t.regularPrice : undefined,
+    priceLabel: typeof t.priceLabel === "string" ? t.priceLabel : null,
+    priceEndsAt: typeof t.priceEndsAt === "string" ? t.priceEndsAt : null,
+    priceRemaining: typeof t.priceRemaining === "number" ? t.priceRemaining : null,
+    nextPrice: typeof t.nextPrice === "number" ? t.nextPrice : null,
+    ticketsSold: typeof t.ticketsSold === "number" ? t.ticketsSold : undefined,
   }));
 
   return {
@@ -82,6 +89,7 @@ export function normalizeBackendEvent(raw: any) {
           displayName: evt.organizer.businessName || evt.organizer.fullName || evt.organizer.username || "Host",
           username: evt.organizer.username || null,
           avatarUrl: evt.organizer.avatarUrl || null,
+          badgeLevel: typeof evt.organizer.badgeLevel === "string" ? evt.organizer.badgeLevel : "NONE",
           bio: typeof evt.organizer.bio === "string" ? evt.organizer.bio : "",
           socials: evt.organizer.socials || null,
         }

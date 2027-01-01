@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { ChevronDown, Download, Check, AlertCircle } from "lucide-react";
+import { ChevronDown, Download, Check, AlertCircle, Megaphone } from "lucide-react";
+import MessageGuestsModal from "@/features/launch/MessageGuestsModal";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { apiClient } from "@/lib/api-client";
@@ -28,6 +29,7 @@ const RANGE_OPTIONS: { value: AnalyticsRange; label: string }[] = [
 ];
 
 export const DashboardPage: React.FC = () => {
+  const [messagingFollowers, setMessagingFollowers] = useState(false);
   const { user } = useAuth();
   const firstName = (user?.fullName?.trim() || user?.username || "").split(/\s+/)[0];
   const [range, setRange] = useState<AnalyticsRange>("7d");
@@ -273,16 +275,27 @@ export const DashboardPage: React.FC = () => {
             Overview
           </h1>
         </div>
-        <button
-          type="button"
-          disabled={isExporting}
-          onClick={handleDownloadReport}
-          className="inline-flex items-center gap-2 self-start border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40 disabled:opacity-50 sm:self-auto"
-        >
-          <Download className="h-4 w-4" />
-          {isExporting ? "Exporting…" : "Export CSV"}
-        </button>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setMessagingFollowers(true)}
+            className="inline-flex items-center gap-2 bg-white px-4 py-3 text-[13px] font-bold text-black transition-colors hover:bg-[#E8202A] hover:text-white"
+          >
+            <Megaphone className="h-4 w-4" />
+            Message followers
+          </button>
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={handleDownloadReport}
+            className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40 disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            {isExporting ? "Exporting…" : "Export CSV"}
+          </button>
+        </div>
       </div>
+      <MessageGuestsModal open={messagingFollowers} onClose={() => setMessagingFollowers(false)} followers />
 
       <div
         ref={dropdownRef}

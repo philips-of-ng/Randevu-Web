@@ -45,6 +45,13 @@ export interface TicketTierDraft {
   salesStartTime: string;
   salesEndDate: string;
   salesEndTime: string;
+  /** A lower starting price that ends after some tickets sell, or on a date. */
+  earlyBird?: boolean;
+  earlyBirdPrice?: string;
+  earlyBirdEnd?: "sold" | "date";
+  earlyBirdCount?: string;
+  earlyBirdDate?: string;
+  earlyBirdTime?: string;
 }
 
 export interface CreateEventFormData {

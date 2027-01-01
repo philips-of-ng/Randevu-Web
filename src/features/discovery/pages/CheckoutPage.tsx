@@ -198,7 +198,10 @@ export const CheckoutPage: React.FC = () => {
     if (access) {
       rememberGuestOrder({ token: access, eventTitle: reservation?.eventTitle || "Your event", startDate: reservation?.startDate });
     }
-    const target = isGuest ? (access ? `/t/${encodeURIComponent(access)}` : null) : "/tickets";
+    // A door sale (or any guest checkout) comes back with ?access=: those tickets live on their
+    // private page even when this phone is signed in to another account.
+    const guestOrder = Boolean(searchParams.get("access"));
+    const target = isGuest || guestOrder ? (access ? `/t/${encodeURIComponent(access)}` : null) : "/tickets";
     if (target) setTimeout(() => navigate(target, { replace: true }), 1600);
   };
 
@@ -216,9 +219,10 @@ export const CheckoutPage: React.FC = () => {
         setCheckoutError(null);
         // Guests prove the checkout is theirs with the order's access token: the API adds it to
         // Stripe's return URL as ?access=, and we also kept a copy in this tab.
-        const guestToken = !user
-          ? searchParams.get("access") || (reservationId ? sessionStorage.getItem(guestTokenKey(reservationId)) : null) || undefined
-          : undefined;
+        const guestToken =
+          searchParams.get("access") ||
+          (!user && reservationId ? sessionStorage.getItem(guestTokenKey(reservationId)) : null) ||
+          undefined;
         const res = await apiClient.post("/orders/verify", { reservationId, sessionId, ...(guestToken ? { guestToken } : {}) });
         finish(res.data);
       } catch (err: any) {
@@ -534,8 +538,8 @@ export const CheckoutPage: React.FC = () => {
             <span aria-hidden="true" className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#0b0b0c]" />
             <span aria-hidden="true" className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#0b0b0c]" />
             <ul className="space-y-1.5 text-[13px]">
-              {reservation.items.map((i) => (
-                <li key={i.ticketTierId || i.name} className="flex justify-between gap-3">
+              {reservation.items.map((i, n) => (
+                <li key={`${i.ticketTierId || i.name}-${n}`} className="flex justify-between gap-3">
                   <span>
                     <span className="font-bold">{i.quantity}×</span> {i.name}
                   </span>
@@ -552,8 +556,8 @@ export const CheckoutPage: React.FC = () => {
         <aside className="border border-white/10 bg-white/[0.03] p-6">
           <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-400">Order summary</h2>
           <ul className="mt-4 space-y-2 border-b border-white/10 pb-4 text-[13px]">
-            {reservation.items.map((i) => (
-              <li key={i.ticketTierId || i.name} className="flex justify-between gap-3 text-neutral-300">
+            {reservation.items.map((i, n) => (
+              <li key={`${i.ticketTierId || i.name}-${n}`} className="flex justify-between gap-3 text-neutral-300">
                 <span>
                   {i.name} × {i.quantity}
                 </span>

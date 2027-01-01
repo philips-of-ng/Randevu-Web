@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Mail, Receipt, Sun, UserPlus } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Gift, Mail, Receipt, Send, Sun, UserPlus } from "lucide-react";
+import TransferTicketModal from "@/features/launch/TransferTicketModal";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError } from "@/lib/api-client";
 import { money, printReceipt } from "@/lib/receipt";
@@ -16,9 +17,15 @@ const STAMP: Record<string, string> = { USED: "Checked in", REFUNDED: "Refunded"
 
 const TicketPass: React.FC<{ data: AccessOrder; token: string }> = ({ data, token }) => {
   const [i, setI] = useState(0);
+  const [sending, setSending] = useState(false);
+  const queryClient = useQueryClient();
   const tickets = data.tickets;
-  const t = tickets[i];
   const total = tickets.length;
+  // After a ticket is sent the list gets shorter; keep the index in range.
+  useEffect(() => {
+    if (i > 0 && i >= total) setI(Math.max(0, total - 1));
+  }, [i, total]);
+  const t = tickets[Math.min(i, Math.max(0, total - 1))];
   if (!t) return null;
   const stamp = STAMP[t.status];
   const start = data.event.startDate ? new Date(data.event.startDate) : null;
@@ -93,10 +100,40 @@ const TicketPass: React.FC<{ data: AccessOrder; token: string }> = ({ data, toke
         )}
       </div>
       {t.status === "VALID" && (
-        <div className="mt-4 flex justify-center">
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
           <AppleWalletButton href={appleWalletUrl({ accessToken: token, ticketId: t.id })} />
+          {data.canTransfer && (
+            <button
+              type="button"
+              onClick={() => setSending(true)}
+              className="inline-flex cursor-pointer items-center gap-2 border border-white/15 bg-white/5 px-4 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-white transition hover:border-white/40"
+            >
+              <Send className="h-3.5 w-3.5" /> Send to a friend
+            </button>
+          )}
         </div>
       )}
+      <TransferTicketModal
+        open={sending}
+        onClose={() => setSending(false)}
+        onDone={(to) => {
+          if (data.order.received) {
+            // A ticket link stops working once its ticket moves on; show that here instead of an error.
+            queryClient.setQueryData<AccessOrder>(["access-order", token], {
+              ...data,
+              tickets: [],
+              canTransfer: false,
+              transferred: [{ id: t.id, tierName: t.tierName, to }],
+            });
+          } else {
+            queryClient.invalidateQueries({ queryKey: ["access-order", token] });
+          }
+        }}
+        ticket={t}
+        eventTitle={data.event.title}
+        accessToken={token}
+        useLink
+      />
       <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-neutral-500">
         <Sun className="h-3.5 w-3.5" /> Turn your screen brightness up for faster scanning
       </p>
@@ -258,7 +295,7 @@ export const GuestTicketsPage: React.FC = () => {
     enabled: Boolean(token),
     retry: (n, err) => !(err instanceof ApiError && (err.status === 404 || err.status === 401 || err.status === 403)) && n < 2,
     queryFn: () => getAccessOrder(token),
-    refetchInterval: 60_000,
+    refetchInterval: (q) => (q.state.data && !q.state.data.tickets.length && q.state.data.transferred.length ? false : 60_000),
   });
 
   // Remember this order on the device so "Find my tickets" can offer it again.
@@ -290,7 +327,7 @@ export const GuestTicketsPage: React.FC = () => {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     const notFound = error instanceof ApiError && (error.status === 404 || error.status === 401 || error.status === 403);
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-4 text-center">
@@ -312,6 +349,8 @@ export const GuestTicketsPage: React.FC = () => {
   const end = data.event.endDate ? new Date(data.event.endDate) : null;
   const mapsQuery = [data.event.venue, data.event.address, data.event.city].filter(Boolean).join(", ");
   const pending = data.order.status === "PENDING";
+  const received = Boolean(data.order.received);
+  const allSent = data.tickets.length === 0 && data.transferred.length > 0;
 
   const onResend = async () => {
     try {
@@ -330,20 +369,45 @@ export const GuestTicketsPage: React.FC = () => {
           <Check className="h-5 w-5 text-white" strokeWidth={2.5} />
         </span>
         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-400">
-          {pending ? "Payment processing" : "Purchase confirmed"}
+          {pending ? "Payment processing" : received ? "A ticket for you" : "Purchase confirmed"}
         </p>
       </motion.div>
       <h1 className="mt-4 font-serif text-5xl leading-[0.95] text-white sm:text-6xl">
         {data.order.buyer.fullName ? `You're in, ${data.order.buyer.fullName.split(" ")[0]}.` : "You're in."}
       </h1>
       <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-neutral-400">
-        {pending
+        {allSent
+          ? "You passed these tickets on. The new holders have their own QR codes, so the ones that were here no longer work."
+          : pending
           ? "We're confirming your payment. Your tickets appear here as soon as it clears; this page refreshes on its own."
+          : received
+          ? `This ticket was passed to you and it's yours now. Keep this link or the email we sent to ${data.order.buyer.email || "you"}; it opens your ticket any time.`
           : `We sent your tickets and receipt to ${data.order.buyer.email || "your email"}. Bookmark this page or keep the email; this link opens your tickets any time, no app or account needed.`}
       </p>
 
       <div className="mt-10 grid items-start gap-10 md:grid-cols-[minmax(0,400px)_1fr]">
-        <div>{data.tickets.length ? <TicketPass data={data} token={token} /> : <p className="border border-dashed border-white/15 p-6 text-sm text-neutral-400">Tickets are on their way.</p>}</div>
+        <div>
+          {data.tickets.length ? (
+            <TicketPass data={data} token={token} />
+          ) : allSent ? null : (
+            <p className="border border-dashed border-white/15 p-6 text-sm text-neutral-400">Tickets are on their way.</p>
+          )}
+          {data.transferred.length > 0 && (
+            <section className={`${data.tickets.length ? "mt-8" : ""} border border-white/10 bg-white/[0.03] p-5`}>
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+                <Gift className="h-3.5 w-3.5" /> Passed on
+              </p>
+              <ul className="mt-3 divide-y divide-white/10 text-[13px]">
+                {data.transferred.map((x) => (
+                  <li key={x.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-neutral-300">{x.tierName}</span>
+                    <span className="truncate text-right text-neutral-500">to {x.to}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
 
         <div className="space-y-6">
           <section className="border border-white/10 bg-white/[0.03] p-6">
@@ -372,6 +436,7 @@ export const GuestTicketsPage: React.FC = () => {
             </div>
           </section>
 
+          {!received && (
           <section className="border border-white/10 bg-white/[0.03] p-6">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Receipt</p>
@@ -412,6 +477,7 @@ export const GuestTicketsPage: React.FC = () => {
               {data.order.createdAt ? ` · ${new Date(data.order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}
             </p>
           </section>
+          )}
 
           <section className="flex flex-wrap items-center gap-3 text-[13px]">
             <button
@@ -421,7 +487,7 @@ export const GuestTicketsPage: React.FC = () => {
               className="inline-flex cursor-pointer items-center gap-2 border border-white/15 px-4 py-2.5 font-semibold text-white transition hover:border-white disabled:cursor-default disabled:opacity-70"
             >
               {resend === "done" ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Mail className="h-3.5 w-3.5" />}
-              {resend === "busy" ? "Sending…" : resend === "done" ? "Email sent" : "Email me these tickets again"}
+              {resend === "busy" ? "Sending…" : resend === "done" ? "Email sent" : received ? "Email me this ticket again" : "Email me these tickets again"}
             </button>
             {resend === "error" && <span className="text-[#ff4d55]">That didn't send. Try again in a minute.</span>}
             <Link to="/help/contact" state={{ orderId: data.order.id, category: "MISSING_TICKET" }} className="font-semibold text-neutral-400 underline-offset-4 hover:text-white hover:underline">
@@ -429,7 +495,7 @@ export const GuestTicketsPage: React.FC = () => {
             </Link>
           </section>
 
-          {!user && !data.hasAccount && <ClaimAccount token={token} email={data.order.buyer.email} />}
+          {!user && !data.hasAccount && !allSent && <ClaimAccount token={token} email={data.order.buyer.email} />}
           {!user && data.hasAccount && (
             <p className="text-[13px] text-neutral-400">
               This email has a Randévu account.{" "}

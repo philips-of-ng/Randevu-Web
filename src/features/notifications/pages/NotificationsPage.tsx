@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, CalendarClock, CalendarPlus, CalendarX2, CheckCheck, LifeBuoy, Mail, RefreshCw } from "lucide-react";
+import { AlarmClock, Bell, CalendarClock, CalendarPlus, CalendarX2, CheckCheck, Gift, LifeBuoy, Mail, Megaphone, MessageCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { apiClient } from "@/lib/api-client";
 import { imageUrl } from "@/lib/images";
@@ -24,6 +24,11 @@ const TYPE_ICON: Record<string, typeof Bell> = {
   EVENT_CHANGED: CalendarClock,
   EVENT_CANCELLED: CalendarX2,
   SUPPORT_REPLY: LifeBuoy,
+  EVENT_REMINDER: AlarmClock,
+  HOST_MESSAGE: Megaphone,
+  TICKET_RECEIVED: Gift,
+  NEW_MESSAGE: MessageCircle,
+  ACCOUNT_NOTICE: ShieldAlert,
 };
 
 const label = "text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500";
@@ -70,7 +75,11 @@ const NotificationsPage: React.FC = () => {
       queryClient.setQueryData<number>([UNREAD_KEY, user?.id], (c) => Math.max(0, (c || 1) - 1));
       markNotificationRead(n.id).catch(() => queryClient.invalidateQueries({ queryKey: [UNREAD_KEY] }));
     }
-    if (n.link) navigate(n.link);
+    if (n.link) {
+      // Message threads live under /messages (or the host's /organizer/messages) on the website.
+      const m = /^\/conversations\/([^/?#]+)/.exec(n.link);
+      navigate(m ? `${String(user?.role).toUpperCase() === "ORGANIZER" ? "/organizer/messages" : "/messages"}/${m[1]}` : n.link);
+    }
   };
 
   const markAll = async () => {

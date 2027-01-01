@@ -84,6 +84,27 @@ export function validateTickets(f: CreateEventFormData, opts: { stripeReady: boo
     else if (isWholeNumber(t.quantity) && Number(t.maxPerOrder) > Number(t.quantity))
       e[k("maxPerOrder")] = "Can't be more than the number available.";
 
+    if (t.earlyBird && !t.isFree) {
+      const regular = parseFloat(t.price);
+      const eb = (t.earlyBirdPrice || "").trim();
+      if (!PRICE_RE.test(eb)) e[k("earlyBird")] = "Enter an early bird price like 15 or 15.50.";
+      else if (Number.isFinite(regular) && parseFloat(eb) >= regular) e[k("earlyBird")] = "The early bird price should be lower than the regular price.";
+      else if (t.earlyBirdEnd === "date") {
+        const when = toLocalDate(t.earlyBirdDate || "", t.earlyBirdTime || "");
+        const tierStart = t.customWindow ? toLocalDate(t.salesStartDate, t.salesStartTime) : salesStart;
+        const tierEnd = t.customWindow ? toLocalDate(t.salesEndDate, t.salesEndTime) : salesEnd;
+        if (!when) e[k("earlyBird")] = "Pick when the early bird price ends.";
+        else if (when <= now) e[k("earlyBird")] = "The early bird price would already be over.";
+        else if (tierStart && when <= tierStart) e[k("earlyBird")] = "The early bird price must end after this ticket goes on sale.";
+        else if (tierEnd && when > tierEnd) e[k("earlyBird")] = `The early bird price must end by the time sales close (${formatDateTime(tierEnd)}).`;
+      } else {
+        const count = (t.earlyBirdCount || "").trim();
+        if (!isWholeNumber(count) || Number(count) < 1) e[k("earlyBird")] = "How many tickets get the early bird price?";
+        else if (isWholeNumber(t.quantity) && Number(count) >= Number(t.quantity))
+          e[k("earlyBird")] = "Keep some tickets at the regular price: use a number below the total.";
+      }
+    }
+
     if (t.customWindow && salesStart && salesEnd) {
       const ts = toLocalDate(t.salesStartDate, t.salesStartTime);
       const te = toLocalDate(t.salesEndDate, t.salesEndTime);

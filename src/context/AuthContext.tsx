@@ -105,6 +105,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchCurrentUser();
   }, [token]);
 
+  // The API suspended this account: end the session here and say why.
+  const [suspendedNotice, setSuspendedNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const onSuspended = (e: Event) => {
+      const msg = (e as CustomEvent<{ message?: string }>).detail?.message;
+      localStorage.removeItem("randevu_token");
+      clearGateEventId();
+      setToken(null);
+      setUser(null);
+      setSuspendedNotice(msg || "This account has been suspended. Contact Randevu support if you think this is a mistake.");
+    };
+    window.addEventListener("randevu:account-suspended", onSuspended);
+    return () => window.removeEventListener("randevu:account-suspended", onSuspended);
+  }, []);
+
   const setAuthSession = (newToken: string, newUser: User) => {
     localStorage.setItem("randevu_token", newToken);
     setToken(newToken);
@@ -171,6 +186,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
+      {suspendedNotice && (
+        <div role="alert" className="fixed inset-x-3 bottom-3 z-[80] mx-auto flex max-w-lg items-start gap-3 border border-[#E8202A]/40 bg-[#160b0c] p-4 text-[13px] leading-relaxed text-neutral-100 shadow-2xl">
+          <p className="flex-1">
+            <span className="block font-semibold text-white">You've been signed out</span>
+            {suspendedNotice}{" "}
+            <a href="/help/contact" className="font-semibold text-white underline underline-offset-4">
+              Contact support
+            </a>
+          </p>
+          <button type="button" onClick={() => setSuspendedNotice(null)} aria-label="Dismiss" className="cursor-pointer px-1 text-neutral-400 hover:text-white">
+            ×
+          </button>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };

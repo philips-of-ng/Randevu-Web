@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Pencil, Rocket } from "lucide-react";
 import type { CreateEventFormData, FieldErrors, StepId } from "../types";
-import { formatDateTime, getEventWindow, getTierWindow } from "../lib/schedule";
+import { formatDateTime, getEventWindow, getTierWindow, toLocalDate } from "../lib/schedule";
 import { tierPrice } from "../lib/validation";
 import { stepMotion } from "./FormKit";
 import { SalesTimeline } from "./SalesTimeline";
@@ -120,6 +120,14 @@ export const ReviewStep: React.FC<Props> = ({ form, errors, issuesByStep, goTo }
               {t.customWindow && (
                 <span className="block text-xs text-neutral-500">
                   On sale {formatDateTime(w.salesStart)} → {formatDateTime(w.salesEnd)}
+                </span>
+              )}
+              {t.earlyBird && !t.isFree && (
+                <span className="block text-xs text-amber-300">
+                  Early bird ${(parseFloat(t.earlyBirdPrice || "0") || 0).toFixed(2)}
+                  {t.earlyBirdEnd === "date"
+                    ? ` until ${formatDateTime(toLocalDate(t.earlyBirdDate || "", t.earlyBirdTime || ""))}`
+                    : ` for the first ${parseInt(t.earlyBirdCount || "0", 10) || 0}`}
                 </span>
               )}
             </Row>

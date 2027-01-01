@@ -11,6 +11,8 @@ export interface AccessOrder {
     buyer: { fullName: string; email: string };
     items: Array<{ tier: string; quantity: number; unitPrice: number; subtotal: number }>;
     platformFee?: number;
+    /** True when this page is a single ticket someone passed on. */
+    received?: boolean;
   };
   event: {
     id: string;
@@ -34,6 +36,9 @@ export interface AccessOrder {
     tierName: string;
     checkedInAt?: string | null;
   }>;
+  /** Tickets from this order that the buyer sent to other people. */
+  transferred: Array<{ id: string; tierName: string; to: string }>;
+  canTransfer: boolean;
   hasAccount: boolean;
 }
 
@@ -63,6 +68,7 @@ export function normalizeAccessOrder(raw: any): AccessOrder {
         subtotal: num(it.subtotal) || num(it.unitPrice) * (num(it.quantity) || 1),
       })),
       platformFee: o.platformFee !== undefined ? num(o.platformFee) : undefined,
+      received: Boolean(o.received),
     },
     event: {
       id: String(e.id || ""),
@@ -87,6 +93,10 @@ export function normalizeAccessOrder(raw: any): AccessOrder {
       tierName: t.tierName || t.ticketTier?.name || "Ticket",
       checkedInAt: t.checkedInAt || null,
     })),
+    transferred: Array.isArray(body.transferred)
+      ? body.transferred.map((t: any) => ({ id: String(t.id), tierName: t.tierName || "Ticket", to: String(t.to || "") }))
+      : [],
+    canTransfer: Boolean(body.canTransfer),
     hasAccount: Boolean(body.hasAccount),
   };
 }

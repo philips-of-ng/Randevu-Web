@@ -22,6 +22,10 @@ export interface WalletTicket {
   longitude?: number | null;
   /** The order's private link token; lets the ticket be added to Apple Wallet. */
   accessToken?: string;
+  /** Someone else bought this ticket and passed it to this user. */
+  received?: boolean;
+  /** The holder can send this ticket to someone else. */
+  canTransfer?: boolean;
 }
 
 function toWalletTicket(raw: any): WalletTicket {
@@ -44,6 +48,8 @@ function toWalletTicket(raw: any): WalletTicket {
     latitude: typeof evt?.latitude === "number" ? evt.latitude : null,
     longitude: typeof evt?.longitude === "number" ? evt.longitude : null,
     accessToken: raw?.accessToken || raw?.order?.accessToken || undefined,
+    received: Boolean(raw?.received),
+    canTransfer: Boolean(raw?.canTransfer),
   };
 }
 

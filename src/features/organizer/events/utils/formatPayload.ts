@@ -27,6 +27,12 @@ export const formatEventPayload = (f: CreateEventFormData, now: Date = new Date(
       if (te && te < salesEnd) tierEnd = te;
     }
     const description = t.description.trim();
+    const earlyBird =
+      t.earlyBird && !t.isFree
+        ? t.earlyBirdEnd === "date"
+          ? { label: "Early bird", price: parseFloat(t.earlyBirdPrice || "0"), endsAt: toLocalDate(t.earlyBirdDate || "", t.earlyBirdTime || "")?.toISOString() ?? null }
+          : { label: "Early bird", price: parseFloat(t.earlyBirdPrice || "0"), endsAfterSold: parseInt(t.earlyBirdCount || "0", 10) }
+        : null;
     return {
       name: t.name.trim(),
       ...(description ? { description } : {}),
@@ -36,6 +42,7 @@ export const formatEventPayload = (f: CreateEventFormData, now: Date = new Date(
       benefits: t.benefits.map((b) => b.trim()).filter(Boolean),
       salesStart: tierStart.toISOString(),
       salesEnd: tierEnd.toISOString(),
+      ...(earlyBird ? { pricePhases: [earlyBird] } : {}),
     };
   });
 

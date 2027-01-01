@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { CalendarDays, LocateFixed, MapPin, RefreshCw, Search, X } from "lucide-react";
 import { useUserLocation, LocationError, requestBrowserLocation } from "@/lib/location";
 import { RADIUS_OPTIONS, useNearbyEvents } from "../hooks/useNearbyEvents";
@@ -36,13 +37,30 @@ import {
   type PublicEvent,
 } from "../utils/publicEvents";
 
-type When = "any" | "today" | "tomorrow" | "weekend" | "date";
+type When = "any" | "today" | "tomorrow" | "weekend" | "week" | "date";
+type Sort = "soonest" | "popular" | "newest";
+const SORTS: { id: Sort; label: string }[] = [
+  { id: "soonest", label: "Soonest first" },
+  { id: "popular", label: "Most popular" },
+  { id: "newest", label: "Just added" },
+];
+const PRICE_CAPS = [25, 50, 100] as const;
+const WHEN_IDS: When[] = ["any", "today", "tomorrow", "weekend", "week", "date"];
+
+const soldCount = (evt: PublicEvent) =>
+  ((evt as any).tiers || []).reduce((sum: number, t: any) => sum + (typeof t.ticketsSold === "number" ? t.ticketsSold : 0), 0);
+const addedAt = (evt: PublicEvent) => {
+  const d = (evt as any).createdAt ? new Date((evt as any).createdAt).getTime() : NaN;
+  return Number.isFinite(d) ? d : 0;
+};
+const startsAt = (evt: PublicEvent) => getEventStart(evt)?.getTime() ?? Number.MAX_SAFE_INTEGER;
 
 const WHEN_OPTIONS: { id: Exclude<When, "date">; label: string }[] = [
   { id: "any", label: "Any time" },
   { id: "today", label: "Today" },
   { id: "tomorrow", label: "Tomorrow" },
   { id: "weekend", label: "This weekend" },
+  { id: "week", label: "Next 7 days" },
 ];
 
 const LINEUP_PAGE = 20;
@@ -56,6 +74,14 @@ function matchesWhen(evt: PublicEvent, when: When, date: string, now: Date) {
     return eventOccursOn(evt, toLocalDayKey(t));
   }
   if (when === "weekend") return getWeekendKeys(now).some((k) => k >= toLocalDayKey(now) && eventOccursOn(evt, k));
+  if (when === "week") {
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + i);
+      if (eventOccursOn(evt, toLocalDayKey(d))) return true;
+    }
+    return false;
+  }
   return date ? eventOccursOn(evt, date) : true;
 }
 
@@ -80,12 +106,39 @@ export const ExploreEventsPage: React.FC = () => {
   const { user } = useAuth();
   const { events, isLoading, isError, refetch, isFetching } = useCatalog();
 
-  const [query, setQuery] = useState("");
-  const [when, setWhen] = useState<When>("any");
-  const [date, setDate] = useState("");
-  const [place, setPlace] = useState("");
-  const [category, setCategory] = useState("All");
-  const [freeOnly, setFreeOnly] = useState(false);
+  // Filters live in the address too, so a filtered view can be shared or reloaded.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initial = useRef(searchParams);
+  const [query, setQuery] = useState(() => initial.current.get("q") || "");
+  const [when, setWhen] = useState<When>(() => {
+    const w = initial.current.get("when") as When | null;
+    return w && WHEN_IDS.includes(w) && (w !== "date" || /^\d{4}-\d{2}-\d{2}$/.test(initial.current.get("date") || "")) ? w : "any";
+  });
+  const [date, setDate] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(initial.current.get("date") || "") ? initial.current.get("date")! : ""));
+  const [place, setPlace] = useState(() => initial.current.get("city") || "");
+  const [category, setCategory] = useState(() => initial.current.get("type") || "All");
+  const [freeOnly, setFreeOnly] = useState(() => initial.current.get("free") === "1");
+  const [maxPrice, setMaxPrice] = useState<number | null>(() => {
+    const n = Number(initial.current.get("max"));
+    return (PRICE_CAPS as readonly number[]).includes(n) ? n : null;
+  });
+  const [sort, setSort] = useState<Sort>(() => {
+    const v = initial.current.get("sort") as Sort | null;
+    return v && SORTS.some((x) => x.id === v) ? v : "soonest";
+  });
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (query.trim()) next.set("q", query.trim());
+    if (when !== "any") next.set("when", when);
+    if (when === "date" && date) next.set("date", date);
+    if (place.trim()) next.set("city", place.trim());
+    if (category !== "All") next.set("type", category);
+    if (freeOnly) next.set("free", "1");
+    if (maxPrice !== null && !freeOnly) next.set("max", String(maxPrice));
+    if (sort !== "soonest") next.set("sort", sort);
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, when, date, place, category, freeOnly, maxPrice, sort]);
   const [lineupCount, setLineupCount] = useState(LINEUP_PAGE);
   const [aroundCity, setAroundCity] = useState<string | null>(null);
   const filterBarRef = useRef<HTMLDivElement>(null);
@@ -145,12 +198,19 @@ export const ExploreEventsPage: React.FC = () => {
           matchesWhen(e, when, date, now) &&
           eventMatchesLocation(e, place) &&
           (category === "All" || e.eventType === category) &&
-          (!freeOnly || getLowestPrice(e) === 0),
+          (!freeOnly || getLowestPrice(e) === 0) &&
+          (freeOnly || maxPrice === null || (getLowestPrice(e) ?? Infinity) <= maxPrice),
       ),
-    [events, query, when, date, place, category, freeOnly, now, nearMe, nearby.supported, nearby.events],
+    [events, query, when, date, place, category, freeOnly, maxPrice, now, nearMe, nearby.supported, nearby.events],
   );
+  // "Near me" keeps its nearest-first order unless another sort is picked.
+  const sorted = useMemo(() => {
+    if (sort === "soonest") return nearMe && nearby.supported ? filtered : [...filtered].sort((a, b) => startsAt(a) - startsAt(b));
+    if (sort === "popular") return [...filtered].sort((a, b) => soldCount(b) - soldCount(a) || startsAt(a) - startsAt(b));
+    return [...filtered].sort((a, b) => addedAt(b) - addedAt(a) || startsAt(a) - startsAt(b));
+  }, [filtered, sort, nearMe, nearby.supported]);
 
-  const filtering = Boolean(query.trim() || when !== "any" || place.trim() || category !== "All" || nearMe || freeOnly);
+  const filtering = Boolean(query.trim() || when !== "any" || place.trim() || category !== "All" || nearMe || freeOnly || maxPrice !== null || sort !== "soonest");
 
   const featured = useMemo(() => {
     // Spotlight the next events people can still buy.
@@ -253,6 +313,8 @@ export const ExploreEventsPage: React.FC = () => {
     setCategory("All");
     setNearMe(false);
     setFreeOnly(false);
+    setMaxPrice(null);
+    setSort("soonest");
   };
 
   const pickDate = () => {
@@ -445,9 +507,31 @@ export const ExploreEventsPage: React.FC = () => {
                 className="pointer-events-none absolute inset-0 opacity-0 [color-scheme:dark]"
               />
             </button>
-            <button type="button" aria-pressed={freeOnly} onClick={() => setFreeOnly((v) => !v)} className={chip(freeOnly)}>
+            <button
+              type="button"
+              aria-pressed={freeOnly}
+              onClick={() => {
+                setFreeOnly((v) => !v);
+                setMaxPrice(null);
+              }}
+              className={chip(freeOnly)}
+            >
               Free
             </button>
+            {PRICE_CAPS.map((cap) => (
+              <button
+                key={cap}
+                type="button"
+                aria-pressed={maxPrice === cap && !freeOnly}
+                onClick={() => {
+                  setFreeOnly(false);
+                  setMaxPrice((v) => (v === cap ? null : cap));
+                }}
+                className={chip(maxPrice === cap && !freeOnly)}
+              >
+                Under ${cap}
+              </button>
+            ))}
             {categories.length > 2 && <span className="mx-1 w-px shrink-0 bg-white/10" aria-hidden="true" />}
             {categories.length > 2 &&
               categories.map((c) => (
@@ -495,9 +579,28 @@ export const ExploreEventsPage: React.FC = () => {
               label="Results"
               title={`${filtered.length} ${filtered.length === 1 ? "event" : "events"}${nearMe && nearby.supported ? ` within ${radius} km` : ""}`}
               action={
-                <button type="button" onClick={clearAll} className="cursor-pointer text-[13px] font-semibold text-neutral-400 underline-offset-4 hover:text-white hover:underline">
-                  Clear filters
-                </button>
+                <div className="flex items-center gap-4">
+                  <label className="relative">
+                    <span className="sr-only">Sort</span>
+                    <select
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value as Sort)}
+                      className="cursor-pointer appearance-none border border-white/15 bg-[#0b0b0c] py-2 pl-3 pr-7 text-[12px] font-semibold text-white outline-none [color-scheme:dark] hover:border-white/40"
+                    >
+                      {SORTS.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-neutral-500">
+                      ▾
+                    </span>
+                  </label>
+                  <button type="button" onClick={clearAll} className="cursor-pointer text-[13px] font-semibold text-neutral-400 underline-offset-4 hover:text-white hover:underline">
+                    Clear filters
+                  </button>
+                </div>
               }
             />
             {filtered.length === 0 ? (
@@ -515,7 +618,7 @@ export const ExploreEventsPage: React.FC = () => {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4">
-                {filtered.map((e) => (
+                {sorted.map((e) => (
                   <PosterCard key={e.id} event={e} />
                 ))}
               </div>

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from "react";
+import HostBadge from "@/components/ui/HostBadge";
+import { Stars } from "@/components/ui/StarRating";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -52,6 +54,9 @@ export const HostProfilePage: React.FC = () => {
       isFollowing: false,
       upcomingEvents: theirs,
       pastEventsCount: 0,
+      badgeLevel: (h as any).badgeLevel || "NONE",
+      averageRating: null,
+      reviewCount: 0,
     };
   }, [host, catalog, hostId]);
 
@@ -152,8 +157,18 @@ export const HostProfilePage: React.FC = () => {
           >
             <Avatar name={profile.displayName} src={profile.avatarUrl} size={120} className="ring-4 ring-[#0b0b0c]" />
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#ff4d55]">Host</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#ff4d55]">Host</p>
+                <HostBadge level={profile.badgeLevel} />
+              </div>
               <h1 className="mt-2 break-words font-serif text-5xl leading-[0.95] text-white sm:text-6xl">{profile.displayName}</h1>
+              {profile.reviewCount > 0 && profile.averageRating !== null && (
+                <p className="mt-3 inline-flex items-center gap-2 text-[14px] text-neutral-300">
+                  <Stars value={profile.averageRating} size={15} />
+                  <span className="font-semibold tabular-nums text-white">{profile.averageRating.toFixed(1)}</span>
+                  <span className="text-neutral-500">from {profile.reviewCount} {profile.reviewCount === 1 ? "review" : "reviews"}</span>
+                </p>
+              )}
               <p className="mt-2 text-[14px] text-neutral-400">
                 {profile.username ? `@${profile.username}` : null}
                 {followSupported && (

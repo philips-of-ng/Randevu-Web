@@ -7,4 +7,5 @@ export { default as EventsPage } from "./pages/EventsPage";
 export { default as OrdersPage } from "./pages/OrdersPage";
 export { default as TicketsPage } from "./pages/TicketsPage";
 export { default as OrganizersKycPage } from "./pages/OrganizersKycPage";
+export { default as HostsPage } from "./pages/HostsPage";
 export { default as AnalyticsPage } from "./pages/AnalyticsPage";

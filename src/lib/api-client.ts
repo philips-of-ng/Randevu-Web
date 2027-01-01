@@ -73,6 +73,15 @@ apiClient.interceptors.response.use(
         "A network or server error occurred.";
     }
 
+    // A suspended account is signed out everywhere; tell the app once so it can end the session.
+    if (response?.status === 401 && data?.errors && typeof data.errors === "object" && (data.errors as { code?: string }).code === "ACCOUNT_SUSPENDED") {
+      try {
+        window.dispatchEvent(new CustomEvent("randevu:account-suspended", { detail: { message } }));
+      } catch {
+        /* non-browser */
+      }
+    }
+
     return Promise.reject(new ApiError(message, response));
   }
 );
