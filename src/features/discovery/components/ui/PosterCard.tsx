@@ -17,11 +17,13 @@ import SaveButton from "./SaveButton";
  * Flyer-first event card. The date sits on the poster like a stub, and the
  * price and venue read like a box-office listing underneath.
  */
-export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; className?: string }> = ({
-  event,
-  size = "md",
-  className = "",
-}) => {
+export const PosterCard: React.FC<{
+  event: PublicEvent;
+  size?: "md" | "lg";
+  className?: string;
+  /** A short tag on the poster, e.g. "Only 8 left" or "Just added". */
+  badge?: { text: string; tone?: "hot" | "new" };
+}> = ({ event, size = "md", className = "", badge }) => {
   const parts = getDateParts(event);
   const soldOut = isEventSoldOut(event);
   const live = isEventHappeningNow(event);
@@ -61,7 +63,7 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
     <Link
       to={`/events/${encodeURIComponent(event.id)}`}
       className="block outline-none"
-      aria-label={`${event.title}, ${parts ? `${parts.weekday} ${parts.day} ${parts.month}` : "date to be announced"}, ${formatEventPlace(event)}`}
+      aria-label={`${event.title}, ${parts ? `${parts.weekday} ${parts.day} ${parts.month}` : "date to be announced"}, ${formatEventPlace(event)}, ${soldOut ? "sold out" : price}${badge && !soldOut ? `, ${badge.text}` : ""}`}
     >
       <motion.div
         ref={ref}
@@ -94,6 +96,17 @@ export const PosterCard: React.FC<{ event: PublicEvent; size?: "md" | "lg"; clas
         {live && !soldOut && (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 bg-black/80 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E8202A]" /> Live
+          </span>
+        )}
+
+        {badge && !live && !soldOut && (
+          <span
+            className={`absolute right-3 top-3 inline-flex items-center gap-1.5 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em] shadow-[2px_2px_0_rgba(0,0,0,0.35)] ${
+              badge.tone === "new" ? "bg-[#f4efe6] text-black" : "bg-[#E8202A] text-white"
+            }`}
+          >
+            {badge.tone !== "new" && <span aria-hidden="true" className="motion-safe:animate-pulse">●</span>}
+            {badge.text}
           </span>
         )}
 

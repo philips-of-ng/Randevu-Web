@@ -9,6 +9,19 @@ import PosterCard, { PosterSkeleton } from "../components/ui/PosterCard";
 import LineupRow from "../components/ui/LineupRow";
 import Rail from "../components/ui/Rail";
 import SectionHeading from "../components/ui/SectionHeading";
+import { SeeAllButton } from "../components/ui/Rail";
+import { CityTile, CompactEventCard, GridSection, HostCard, MosaicSection, VibeTile, WideEventCard, useNow } from "../components/ui/DiscoverCards";
+import { useSavedEvents } from "../lib/saved";
+import {
+  byNewest,
+  bySoonest,
+  categoryGroups,
+  hostsWithEvents,
+  isGoingFast,
+  isJustAnnounced,
+  seatsLeft,
+  topCities,
+} from "../utils/discoverSections";
 import {
   eventMatchesLocation,
   eventOccursOn,
@@ -72,7 +85,12 @@ export const ExploreEventsPage: React.FC = () => {
   const [date, setDate] = useState("");
   const [place, setPlace] = useState("");
   const [category, setCategory] = useState("All");
+  const [freeOnly, setFreeOnly] = useState(false);
   const [lineupCount, setLineupCount] = useState(LINEUP_PAGE);
+  const [aroundCity, setAroundCity] = useState<string | null>(null);
+  const filterBarRef = useRef<HTMLDivElement>(null);
+  const clock = useNow();
+  const { saved } = useSavedEvents(user?.id ? String(user.id) : undefined);
   const { location: myLocation, clear: clearLocation } = useUserLocation();
   const [nearMe, setNearMe] = useState(false);
   const [radius, setRadius] = useState<number>(50);
@@ -126,12 +144,13 @@ export const ExploreEventsPage: React.FC = () => {
           matchesSearch(e, query.trim()) &&
           matchesWhen(e, when, date, now) &&
           eventMatchesLocation(e, place) &&
-          (category === "All" || e.eventType === category),
+          (category === "All" || e.eventType === category) &&
+          (!freeOnly || getLowestPrice(e) === 0),
       ),
-    [events, query, when, date, place, category, now, nearMe, nearby.supported, nearby.events],
+    [events, query, when, date, place, category, freeOnly, now, nearMe, nearby.supported, nearby.events],
   );
 
-  const filtering = Boolean(query.trim() || when !== "any" || place.trim() || category !== "All" || nearMe);
+  const filtering = Boolean(query.trim() || when !== "any" || place.trim() || category !== "All" || nearMe || freeOnly);
 
   const featured = useMemo(() => {
     // Spotlight the next events people can still buy.
@@ -139,12 +158,76 @@ export const ExploreEventsPage: React.FC = () => {
     return (available.length ? available : events).slice(0, 5);
   }, [events]);
 
-  const tonight = useMemo(() => events.filter((e) => isEventToday(e, now)), [events, now]);
+  /* ---------- Sections (all built from the catalog the API already sends) ---------- */
+
+  const cityList = useMemo(() => topCities(events), [events]);
+  const activeCity = aroundCity ?? cityList[0]?.city ?? null;
+  const locatedNearby = Boolean(myLocation && nearby.supported && nearby.events.length > 0);
+
+  // "Happening around you": nearest first when we know where you are, otherwise the
+  // busiest city (or the one you pick), otherwise simply what's coming up next.
+  const around = useMemo(() => {
+    if (locatedNearby) return { mode: "near" as const, items: nearby.events.slice(0, 12) };
+    if (activeCity) {
+      const inCity = events.filter((e) => eventMatchesLocation(e, activeCity));
+      if (inCity.length) return { mode: "city" as const, items: inCity.slice(0, 12) };
+    }
+    return { mode: "next" as const, items: events.slice(0, 12) };
+  }, [locatedNearby, nearby.events, activeCity, events]);
+
+  const today = useMemo(() => events.filter((e) => isEventToday(e, now)).sort(bySoonest), [events, now]);
+  const tomorrow = useMemo(() => {
+    const t = new Date(now);
+    t.setDate(t.getDate() + 1);
+    return events.filter((e) => eventOccursOn(e, toLocalDayKey(t)));
+  }, [events, now]);
+  const soonRow = today.length
+    ? { title: today.some((e) => (getEventStart(e)?.getHours() ?? 0) >= 17) ? "Tonight" : "Today", items: today, when: "today" as const }
+    : tomorrow.length
+      ? { title: "Tomorrow", items: tomorrow, when: "tomorrow" as const }
+      : null;
+
+  const vibes = useMemo(() => categoryGroups(events), [events]);
   const weekend = useMemo(
     () => events.filter((e) => isEventThisWeekend(e, now) && !isEventToday(e, now)),
     [events, now],
   );
+  const goingFast = useMemo(
+    () => events.filter(isGoingFast).sort((a, b) => (seatsLeft(a) ?? 0) - (seatsLeft(b) ?? 0)).slice(0, 12),
+    [events],
+  );
+  const justAnnounced = useMemo(
+    () => events.filter((e) => isJustAnnounced(e, now)).sort(byNewest).slice(0, 12),
+    [events, now],
+  );
   const free = useMemo(() => events.filter((e) => getLowestPrice(e) === 0), [events]);
+  const hosts = useMemo(() => hostsWithEvents(events), [events]);
+  const savedUpcoming = useMemo(() => {
+    const live = new Map(events.map((e) => [e.id, e]));
+    return saved.map((s) => live.get(s.id)).filter(Boolean) as PublicEvent[];
+  }, [saved, events]);
+  // A row for each of the bigger categories, so regulars can scroll straight to their thing.
+  const categoryRows = vibes.filter((v) => v.items.length >= 4).slice(0, 2);
+
+  const showAll = (apply: () => void) => {
+    apply();
+    requestAnimationFrame(() => {
+      const el = filterBarRef.current;
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: "smooth" });
+    });
+  };
+
+  const locateForAround = async () => {
+    setLocationError(null);
+    try {
+      setLocating(true);
+      await requestBrowserLocation();
+    } catch (err) {
+      setLocationError(err instanceof LocationError ? err.message : "We couldn't get your location. Try again.");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   // Club-style listing grouped by month.
   const lineup = useMemo(() => {
@@ -169,6 +252,7 @@ export const ExploreEventsPage: React.FC = () => {
     setPlace("");
     setCategory("All");
     setNearMe(false);
+    setFreeOnly(false);
   };
 
   const pickDate = () => {
@@ -255,7 +339,7 @@ export const ExploreEventsPage: React.FC = () => {
       )}
 
       {/* Filter bar */}
-      <div className="sticky top-16 z-30 border-b border-white/[0.06] bg-[#0b0b0c]/90 backdrop-blur-xl">
+      <div ref={filterBarRef} className="sticky top-16 z-30 border-b border-white/[0.06] bg-[#0b0b0c]/90 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl space-y-3 px-4 py-3 sm:px-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <label className="relative flex-1">
@@ -361,6 +445,9 @@ export const ExploreEventsPage: React.FC = () => {
                 className="pointer-events-none absolute inset-0 opacity-0 [color-scheme:dark]"
               />
             </button>
+            <button type="button" aria-pressed={freeOnly} onClick={() => setFreeOnly((v) => !v)} className={chip(freeOnly)}>
+              Free
+            </button>
             {categories.length > 2 && <span className="mx-1 w-px shrink-0 bg-white/10" aria-hidden="true" />}
             {categories.length > 2 &&
               categories.map((c) => (
@@ -435,41 +522,183 @@ export const ExploreEventsPage: React.FC = () => {
             )}
           </section>
         ) : (
-          <div className="space-y-16 pt-12">
-            {myLocation && nearby.supported && nearby.events.length > 0 && (
-              <Rail label="Close to you" title="Near you">
-                {nearby.events.slice(0, 12).map((e) => (
+          <div className="space-y-16 pt-12 sm:space-y-20">
+            {/* Happening around you */}
+            <Rail
+              label={around.mode === "near" ? "Close to you" : around.mode === "city" ? "Around you" : "Coming up next"}
+              title="Happening around you"
+              subtitle={
+                around.mode === "near"
+                  ? "Nearest first, within 50 km of where you are."
+                  : around.mode === "city"
+                    ? `What's on in ${activeCity}.`
+                    : "The next events on Randevu."
+              }
+              width="posterLg"
+              onSeeAll={
+                around.mode === "near"
+                  ? () => showAll(() => setNearMe(true))
+                  : around.mode === "city" && activeCity
+                    ? () => showAll(() => setPlace(activeCity))
+                    : undefined
+              }
+              toolbar={
+                around.mode !== "near" && (cityList.length > 1 || !myLocation) ? (
+                  <div className="scrollbar-hide -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6" role="group" aria-label="Choose where">
+                    {!myLocation && <button
+                      type="button"
+                      onClick={locateForAround}
+                      disabled={locating}
+                      className={`${chip(false)} inline-flex items-center gap-1.5`}
+                    >
+                      <LocateFixed className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} aria-hidden="true" />
+                      {locating ? "Finding you…" : "Use my location"}
+                    </button>}
+                    {cityList.length > 1 &&
+                      cityList.map((c) => (
+                        <button
+                          key={c.city}
+                          type="button"
+                          aria-pressed={activeCity === c.city}
+                          onClick={() => setAroundCity(c.city)}
+                          className={chip(activeCity === c.city)}
+                        >
+                          {c.city}
+                        </button>
+                      ))}
+                  </div>
+                ) : null
+              }
+            >
+              {around.items.map((e) => (
+                <PosterCard key={e.id} event={e} size="lg" />
+              ))}
+            </Rail>
+
+            {/* Tonight (or tomorrow), big cards with a countdown */}
+            {soonRow && (
+              <Rail
+                label={soonRow.when === "today" ? "Don't sleep on it" : "Sort your plans"}
+                title={soonRow.title}
+                subtitle={`${soonRow.items.length} ${soonRow.items.length === 1 ? "event" : "events"} ${soonRow.when === "today" ? "on today" : "on tomorrow"}.`}
+                width="wide"
+                onSeeAll={() => showAll(() => setWhen(soonRow.when))}
+              >
+                {soonRow.items.map((e) => (
+                  <WideEventCard key={e.id} event={e} now={clock} />
+                ))}
+              </Rail>
+            )}
+
+            {/* Pick your vibe */}
+            {vibes.length > 1 && (
+              <Rail label="What are you in the mood for?" title="Pick your vibe" width="tile">
+                {vibes.map((v, i) => (
+                  <VibeTile
+                    key={v.name}
+                    name={v.name}
+                    count={v.items.length}
+                    cover={v.items[0]}
+                    index={i}
+                    onPick={() => showAll(() => setCategory(v.name))}
+                  />
+                ))}
+              </Rail>
+            )}
+
+            {/* Saved for later */}
+            {savedUpcoming.length > 0 && (
+              <Rail label="Your picks" title="Saved for later">
+                {savedUpcoming.map((e) => (
                   <PosterCard key={e.id} event={e} />
                 ))}
               </Rail>
             )}
 
-            {tonight.length > 0 && (
-              <Rail label="Don't sleep on it" title={tonight.some((e) => (getEventStart(e)?.getHours() ?? 0) >= 17) ? "Tonight" : "Today"}>
-                {tonight.map((e) => (
-                  <PosterCard key={e.id} event={e} size="lg" />
+            {/* This weekend, as a mosaic */}
+            {weekend.length >= 3 ? (
+              <MosaicSection
+                label="Plan ahead"
+                title="This weekend"
+                subtitle="Friday to Sunday, sorted by start time."
+                action={<SeeAllButton onClick={() => showAll(() => setWhen("weekend"))} />}
+                lead={<WideEventCard event={weekend[0]} now={clock} tall />}
+                rest={weekend.slice(1, 5).map((e) => (
+                  <PosterCard key={e.id} event={e} />
                 ))}
-              </Rail>
-            )}
-
-            {weekend.length > 0 && (
-              <Rail label="Plan ahead" title="This weekend">
+              />
+            ) : weekend.length > 0 ? (
+              <Rail label="Plan ahead" title="This weekend" onSeeAll={() => showAll(() => setWhen("weekend"))}>
                 {weekend.map((e) => (
                   <PosterCard key={e.id} event={e} />
                 ))}
               </Rail>
+            ) : null}
+
+            {/* Going fast */}
+            {goingFast.length > 0 && (
+              <Rail label="Move quick" title="Going fast" subtitle="Only a few tickets left on these.">
+                {goingFast.map((e) => (
+                  <PosterCard key={e.id} event={e} badge={{ text: `Only ${seatsLeft(e)} left`, tone: "hot" }} />
+                ))}
+              </Rail>
             )}
 
+            {categoryRows[0] && (
+              <Rail label="By category" title={categoryRows[0].name} onSeeAll={() => showAll(() => setCategory(categoryRows[0].name))}>
+                {categoryRows[0].items.slice(0, 12).map((e) => (
+                  <PosterCard key={e.id} event={e} />
+                ))}
+              </Rail>
+            )}
+
+            {/* Just announced: a skimmable grid, a different shape from the rows around it */}
+            {justAnnounced.length > 1 && (
+              <GridSection label="Fresh off the press" title="Just announced" subtitle="New on Randevu in the last three weeks.">
+                {justAnnounced.slice(0, 6).map((e, i) => (
+                  <CompactEventCard key={e.id} event={e} tag="New" index={i} />
+                ))}
+              </GridSection>
+            )}
+
+            {/* Hosts */}
+            {hosts.length > 1 && (
+              <Rail label="The people behind the parties" title="Hosts to know" width="host">
+                {hosts.map((h, i) => (
+                  <HostCard key={h.host.id} host={h.host} count={h.count} index={i} />
+                ))}
+              </Rail>
+            )}
+
+            {categoryRows[1] && (
+              <Rail label="By category" title={categoryRows[1].name} onSeeAll={() => showAll(() => setCategory(categoryRows[1].name))}>
+                {categoryRows[1].items.slice(0, 12).map((e) => (
+                  <PosterCard key={e.id} event={e} />
+                ))}
+              </Rail>
+            )}
+
+            {/* Free entry */}
             {free.length > 0 && (
-              <Rail label="On the house" title="Free entry">
+              <Rail label="On the house" title="Free entry" onSeeAll={() => showAll(() => setFreeOnly(true))}>
                 {free.map((e) => (
                   <PosterCard key={e.id} event={e} />
                 ))}
               </Rail>
             )}
 
-            <section className="mx-auto max-w-7xl px-4 sm:px-6">
-              <SectionHeading label="Everything coming up" title="The lineup" />
+            {/* Cities */}
+            {cityList.length > 1 && (
+              <Rail label="Travelling?" title="Explore by city" width="posterLg">
+                {cityList.map((c, i) => (
+                  <CityTile key={c.city} city={c.city} count={c.count} cover={c.cover} index={i} onPick={() => showAll(() => setPlace(c.city))} />
+                ))}
+              </Rail>
+            )}
+
+            {/* Everything */}
+            <section aria-labelledby="discover-everything" className="mx-auto max-w-7xl px-4 sm:px-6">
+              <SectionHeading id="discover-everything" label="The full lineup" title="Everything coming up" subtitle={`${events.length} ${events.length === 1 ? "event" : "events"}, by month.`} />
               {lineup.map((group) => (
                 <div key={group.key} className="mb-10">
                   <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.22em] text-neutral-500">{group.label}</h3>
