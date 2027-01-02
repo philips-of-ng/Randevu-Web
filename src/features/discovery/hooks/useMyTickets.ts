@@ -26,6 +26,13 @@ export interface WalletTicket {
   received?: boolean;
   /** The holder can send this ticket to someone else. */
   canTransfer?: boolean;
+  /** Bought with the refundable option (stays true once refunded). */
+  refundable?: boolean;
+  /** The holder can refund it now (their own, unused, more than 24 hours before the event). */
+  canRefund?: boolean;
+  refundableUntil?: string | null;
+  refundAmount?: number;
+  refundedAt?: string | null;
 }
 
 function toWalletTicket(raw: any): WalletTicket {
@@ -50,6 +57,11 @@ function toWalletTicket(raw: any): WalletTicket {
     accessToken: raw?.accessToken || raw?.order?.accessToken || undefined,
     received: Boolean(raw?.received),
     canTransfer: Boolean(raw?.canTransfer),
+    refundable: Boolean(raw?.refundable),
+    canRefund: Boolean(raw?.canRefund),
+    refundableUntil: typeof raw?.refundableUntil === "string" ? raw.refundableUntil : null,
+    refundAmount: typeof raw?.refundAmount === "number" ? raw.refundAmount : undefined,
+    refundedAt: typeof raw?.refundedAt === "string" ? raw.refundedAt : null,
   };
 }
 

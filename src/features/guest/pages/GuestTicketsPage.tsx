@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Gift, Mail, Receipt, Send, Sun, UserPlus } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Gift, Mail, Receipt, RotateCcw, Send, ShieldCheck, Sun, UserPlus } from "lucide-react";
 import TransferTicketModal from "@/features/launch/TransferTicketModal";
+import RefundTicketModal from "@/features/launch/RefundTicketModal";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError } from "@/lib/api-client";
 import { money, printReceipt } from "@/lib/receipt";
@@ -18,6 +19,7 @@ const STAMP: Record<string, string> = { USED: "Checked in", REFUNDED: "Refunded"
 const TicketPass: React.FC<{ data: AccessOrder; token: string }> = ({ data, token }) => {
   const [i, setI] = useState(0);
   const [sending, setSending] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const queryClient = useQueryClient();
   const tickets = data.tickets;
   const total = tickets.length;
@@ -80,8 +82,16 @@ const TicketPass: React.FC<{ data: AccessOrder; token: string }> = ({ data, toke
                 ? "Show this at the door. Staff can also type the code."
                 : t.status === "USED" && t.checkedInAt
                   ? `Checked in ${new Date(t.checkedInAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`
-                  : "This ticket can't be used."}
+                  : t.status === "REFUNDED" && t.refundedAt
+                    ? `You refunded this ticket${typeof t.refundAmount === "number" ? ` (${money(t.refundAmount, data.order.currency.toUpperCase())} back to your card)` : ""}.`
+                    : "This ticket can't be used."}
             </p>
+            {t.status === "VALID" && t.canRefund && t.refundableUntil && (
+              <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                <ShieldCheck className="h-3 w-3" /> Refundable until{" "}
+                {new Date(t.refundableUntil).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+              </p>
+            )}
           </div>
         </div>
       </motion.div>
@@ -111,8 +121,26 @@ const TicketPass: React.FC<{ data: AccessOrder; token: string }> = ({ data, toke
               <Send className="h-3.5 w-3.5" /> Send to a friend
             </button>
           )}
+          {t.canRefund && !data.order.received && (
+            <button
+              type="button"
+              onClick={() => setRefunding(true)}
+              className="inline-flex cursor-pointer items-center gap-2 border border-white/15 bg-white/5 px-4 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-white transition hover:border-white/40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Refund ticket
+            </button>
+          )}
         </div>
       )}
+      <RefundTicketModal
+        open={refunding}
+        onClose={() => setRefunding(false)}
+        onDone={() => queryClient.invalidateQueries({ queryKey: ["access-order", token] })}
+        ticket={t}
+        eventTitle={data.event.title}
+        accessToken={token}
+        useLink
+      />
       <TransferTicketModal
         open={sending}
         onClose={() => setSending(false)}
@@ -463,6 +491,12 @@ export const GuestTicketsPage: React.FC = () => {
                 <li className="flex justify-between gap-3 text-neutral-300">
                   <span>Service fee</span>
                   <span className="tabular-nums text-white">{money(data.order.platformFee ?? 0, data.order.currency.toUpperCase())}</span>
+                </li>
+              )}
+              {data.order.protectionFee > 0 && (
+                <li className="flex justify-between gap-3 text-neutral-300">
+                  <span>Refundable ticket</span>
+                  <span className="tabular-nums text-white">{money(data.order.protectionFee, data.order.currency.toUpperCase())}</span>
                 </li>
               )}
             </ul>

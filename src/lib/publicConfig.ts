@@ -9,9 +9,23 @@ export interface PublicConfig {
   supportEmail?: string;
   /** Percent added on top of ticket prices at checkout (the API's PLATFORM_FEE_PERCENT). */
   platformFeePercent: number;
+  /** The refundable ticket option: price per paid ticket, and how long before the event refunds close. */
+  refundProtectionPrice: number;
+  refundCutoffHours: number;
 }
 
-const OFF: PublicConfig = { appleWalletEnabled: false, smsEnabled: false, platformFeePercent: DEFAULT_PLATFORM_FEE_PERCENT };
+const OFF: PublicConfig = {
+  appleWalletEnabled: false,
+  smsEnabled: false,
+  platformFeePercent: DEFAULT_PLATFORM_FEE_PERCENT,
+  refundProtectionPrice: 0,
+  refundCutoffHours: 24,
+};
+
+const readPositive = (value: unknown, fallback: number): number => {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
 
 const readPercent = (value: unknown): number => {
   const n = typeof value === "number" ? value : Number(value);
@@ -32,6 +46,9 @@ export function usePublicConfig(): PublicConfig {
           smsEnabled: raw.smsEnabled === true,
           supportEmail: typeof raw.supportEmail === "string" && raw.supportEmail.includes("@") ? raw.supportEmail : undefined,
           platformFeePercent: readPercent(raw.platformFeePercent),
+          // 0 when the API doesn't offer the option yet: the checkbox stays hidden.
+          refundProtectionPrice: readPositive(raw.refundProtectionPrice, 0),
+          refundCutoffHours: readPositive(raw.refundCutoffHours, 24),
         };
       } catch {
         return OFF;

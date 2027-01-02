@@ -13,7 +13,7 @@ export const TransferTicketModal: React.FC<{
   open: boolean;
   onClose: () => void;
   onDone: (to: string) => void;
-  ticket: { id: string; tierName: string; ticketCode?: string };
+  ticket: { id: string; tierName: string; ticketCode?: string; canRefund?: boolean };
   eventTitle: string;
   /** Guests without an account send from their private link. */
   accessToken?: string;
@@ -101,6 +101,7 @@ export const TransferTicketModal: React.FC<{
           </dl>
           <p className="mt-4 text-[13px] leading-relaxed text-neutral-400">
             You can't take a ticket back after it's sent. Check the email address is right.
+            {ticket.canRefund && " This ticket is refundable now; once it's sent it can't be refunded."}
           </p>
           <FormError text={error} />
           <div className="mt-6 grid grid-cols-2 gap-3">

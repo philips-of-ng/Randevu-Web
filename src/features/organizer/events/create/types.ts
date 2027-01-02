@@ -85,6 +85,9 @@ export interface CreateEventFormData {
 
   // Door staff
   collaborators: CollaboratorItem[];
+
+  /** Email this party to past buyers who asked for this host's updates (optional on old drafts). */
+  notifyPastBuyers?: boolean;
 }
 
 export type FieldErrors = Partial<Record<string, string>>;

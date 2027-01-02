@@ -1,6 +1,8 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, CheckCircle2, Pencil, Rocket } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Mail, Pencil, Rocket } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { getPastBuyers } from "@/features/launch/api";
 import type { CreateEventFormData, FieldErrors, StepId } from "../types";
 import { formatDateTime, getEventWindow, getTierWindow, toLocalDate } from "../lib/schedule";
 import { tierPrice } from "../lib/validation";
@@ -13,6 +15,7 @@ interface Props {
   errors: FieldErrors;
   issuesByStep: Partial<Record<StepId, number>>;
   goTo: (step: StepId) => void;
+  update?: (fields: Partial<CreateEventFormData>) => void;
 }
 
 const STEP_NAMES: Record<StepId, string> = {
@@ -49,7 +52,46 @@ function Card({ title, step, goTo, children, issues }: { title: string; step: St
   );
 }
 
-export const ReviewStep: React.FC<Props> = ({ form, errors, issuesByStep, goTo }) => {
+/** "Send this party to people who bought your tickets before" (only buyers who asked for updates). */
+function PastBuyersSwitch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  const { data } = useQuery({ queryKey: ["past-buyers"], queryFn: getPastBuyers, staleTime: 60_000, retry: false });
+  const count = data?.subscribers ?? 0;
+  const none = data !== undefined && count === 0;
+  return (
+    <section className="border border-neutral-800/80 bg-neutral-900/30 p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-neutral-800 bg-neutral-950 text-neutral-300">
+            <Mail className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-[15px] font-semibold text-white">Send this party to people who bought your tickets before</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-neutral-400">
+              {data === undefined
+                ? "Past buyers who asked for your updates at checkout get one email when it goes live."
+                : none
+                  ? "Nobody has asked for your updates yet. Buyers can tick a box at checkout to hear about your next party."
+                  : `${count.toLocaleString()} past buyer${count === 1 ? "" : "s"} asked for your updates. They'll get one email when this goes live, with a link to stop.`}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on && !none}
+          aria-label="Send this party to past buyers"
+          disabled={none}
+          onClick={() => onChange(!on)}
+          className={`relative h-6 w-11 shrink-0 cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${on && !none ? "bg-brand-red" : "bg-neutral-700"}`}
+        >
+          <span className={`absolute left-1 top-1 h-4 w-4 bg-white shadow transition-transform ${on && !none ? "translate-x-5" : ""}`} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export const ReviewStep: React.FC<Props> = ({ form, errors, issuesByStep, goTo, update }) => {
   const { start, end } = getEventWindow(form);
   const totalIssues = Object.values(issuesByStep).reduce((a, b) => a + (b || 0), 0);
   const staffWithPin = form.collaborators.filter((c) => c.accessPin);
@@ -134,6 +176,8 @@ export const ReviewStep: React.FC<Props> = ({ form, errors, issuesByStep, goTo }
           );
         })}
       </Card>
+
+      {update && <PastBuyersSwitch on={Boolean(form.notifyPastBuyers)} onChange={(v) => update({ notifyPastBuyers: v })} />}
 
       <Card title="Door staff" step="team" goTo={goTo}>
         {form.collaborators.length === 0 ? (

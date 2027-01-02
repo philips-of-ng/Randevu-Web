@@ -27,6 +27,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import MessageGuestsModal from "@/features/launch/MessageGuestsModal";
+import PastBuyersModal from "@/features/launch/PastBuyersModal";
 import PricePhasesModal, { type TierPhase } from "@/features/launch/PricePhasesModal";
 import { DoorSalesSection } from "@/features/launch/DoorSales";
 import { apiClient } from "@/lib/api-client";
@@ -201,6 +202,8 @@ export const EventDetailsPage: React.FC = () => {
   });
   const [tierError, setTierError] = useState<string | null>(null);
   const [messaging, setMessaging] = useState(false);
+  const [toPastBuyers, setToPastBuyers] = useState(false);
+  const [sentToPastBuyers, setSentToPastBuyers] = useState(false);
   const [phaseTierId, setPhaseTierId] = useState<string | null>(null);
   const [savingTier, setSavingTier] = useState(false);
 
@@ -670,6 +673,16 @@ export const EventDetailsPage: React.FC = () => {
               >
                 <Megaphone className="h-4 w-4" />
                 Message guests
+              </button>
+            )}
+            {lifecycle === "live" && !eventData?.pastBuyersNotifiedAt && !sentToPastBuyers && (
+              <button
+                type="button"
+                onClick={() => setToPastBuyers(true)}
+                className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
+              >
+                <Mail className="h-4 w-4" />
+                Send to past buyers
               </button>
             )}
             <div className="relative">
@@ -1185,7 +1198,16 @@ export const EventDetailsPage: React.FC = () => {
         )}
       </AnimatePresence>
       {eventId && (
+        <>
         <MessageGuestsModal open={messaging} onClose={() => setMessaging(false)} eventId={eventId} eventTitle={eventData?.title} />
+        <PastBuyersModal
+          open={toPastBuyers}
+          onClose={() => setToPastBuyers(false)}
+          onSent={() => setSentToPastBuyers(true)}
+          eventId={eventId}
+          eventTitle={eventData?.title}
+        />
+        </>
       )}
       {eventId && phaseTier && (
         <PricePhasesModal

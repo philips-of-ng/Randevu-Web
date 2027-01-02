@@ -49,6 +49,7 @@ export function emptyForm(): CreateEventFormData {
     salesEndTime: "",
     tiers: [newTier()],
     collaborators: [],
+    notifyPastBuyers: false,
   };
 }
 

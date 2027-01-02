@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { SmsConsentText } from "@/components/SmsOptIn";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, Check, Lock } from "lucide-react";
+import { AlertCircle, ArrowLeft, Bell, Check, Lock, ShieldCheck } from "lucide-react";
 import { apiClient, ApiError } from "../../../lib/api-client";
 import { formatMoney } from "../utils/publicEvents";
 import { useAuth } from "@/context/AuthContext";
@@ -90,6 +90,8 @@ interface ReservationView {
   flyerUrl?: string;
   startDate?: string;
   place: string;
+  hostId?: string;
+  hostName?: string;
 }
 
 // Fallback only. The real hold comes from the reservation's expiresAt, and
@@ -139,8 +141,46 @@ function toView(rawRes: any, rawEvent?: any, fallbackId?: string): ReservationVi
     flyerUrl: evt?.flyerUrl || evt?.bannerUrl,
     startDate: evt?.startDate || evt?.schedule?.startDate,
     place: online ? "Online event" : [venue, city].filter(Boolean).join(", ") || "Venue to be announced",
+    hostId: evt?.organizer?.id || evt?.organizerId || undefined,
+    hostName: evt?.organizer?.businessName || evt?.organizer?.fullName || evt?.organizer?.username || undefined,
   };
 }
+
+/** A tick box row used for the two checkout choices. */
+const ChoiceRow: React.FC<{
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  detail: React.ReactNode;
+  aside?: React.ReactNode;
+}> = ({ checked, onChange, icon, title, detail, aside }) => (
+  <label
+    className={`flex cursor-pointer items-start gap-3.5 border p-4 transition ${
+      checked ? "border-[#E8202A]/70 bg-[#E8202A]/[0.07]" : "border-white/10 bg-white/[0.02] hover:border-white/25"
+    }`}
+  >
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+    <span
+      aria-hidden="true"
+      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border transition peer-focus-visible:ring-2 peer-focus-visible:ring-white/60 ${
+        checked ? "border-[#E8202A] bg-[#E8202A]" : "border-white/30"
+      }`}
+    >
+      {checked && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="flex items-start justify-between gap-3">
+        <span className="flex items-center gap-2 text-[14px] font-semibold text-white">
+          <span className="text-neutral-400">{icon}</span>
+          {title}
+        </span>
+        {aside && <span className="shrink-0 text-[13px] font-semibold tabular-nums text-white">{aside}</span>}
+      </span>
+      <span className="mt-1 block text-[12px] leading-relaxed text-neutral-400">{detail}</span>
+    </span>
+  </label>
+);
 
 function remainingSeconds(r: ReservationView) {
   if (r.expiresAt) {
@@ -166,7 +206,9 @@ export const CheckoutPage: React.FC = () => {
   const navState = (routerLocation.state as { reservation?: any; event?: any }) || {};
   const { user, loading: authLoading } = useAuth();
   // Wait for a stored session to load before treating the buyer as a guest.
-  const { smsEnabled } = usePublicConfig();
+  const { smsEnabled, refundProtectionPrice, refundCutoffHours } = usePublicConfig();
+  const [refundProtection, setRefundProtection] = useState(false);
+  const [hostUpdates, setHostUpdates] = useState(false);
   const isGuest = !authLoading && !user;
   const [buyer, setBuyer] = useState<BuyerDetails>(loadBuyer);
   const [buyerErrors, setBuyerErrors] = useState<Partial<Record<keyof BuyerDetails, string>>>({});
@@ -264,7 +306,7 @@ export const CheckoutPage: React.FC = () => {
         }
 
         let view = toView(res, evt, reservationId || undefined);
-        if (view.eventId && (!evt || !view.startDate)) {
+        if (view.eventId && (!evt || !view.startDate || !view.hostId)) {
           try {
             const e = await apiClient.get(`/events/${encodeURIComponent(view.eventId)}`);
             evt = e.data?.event || e.data?.data || e.data;
@@ -291,6 +333,22 @@ export const CheckoutPage: React.FC = () => {
     };
   }, [reservationId, sessionId]);
 
+  // Signed-in buyers who already asked for this host's updates see the box ticked.
+  const hostId = reservation?.hostId;
+  useEffect(() => {
+    if (!hostId || !user) return;
+    let gone = false;
+    apiClient
+      .get(`/updates/hosts/${encodeURIComponent(hostId)}`)
+      .then((r) => {
+        if (!gone && (r.data?.data ?? r.data)?.optedIn === true) setHostUpdates(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [hostId, user]);
+
   // Countdown
   useEffect(() => {
     if (isLoading || loadError || orderComplete) return;
@@ -304,6 +362,15 @@ export const CheckoutPage: React.FC = () => {
     [secondsLeft],
   );
   const totalTickets = reservation?.items.reduce((n, i) => n + i.quantity, 0) || 0;
+  const paidTickets = reservation?.items.filter((i) => i.unitPrice > 0).reduce((n, i) => n + i.quantity, 0) || 0;
+  // Offered for paid tickets while refunds are still possible (more than a day before the start).
+  const startMs = reservation?.startDate ? new Date(reservation.startDate).getTime() : NaN;
+  const [openedAt] = useState(() => Date.now());
+  const refundOffered =
+    refundProtectionPrice > 0 && paidTickets > 0 && Number.isFinite(startMs) && startMs - openedAt > refundCutoffHours * 3600_000;
+  const protectionCost = refundOffered && refundProtection ? Math.round(refundProtectionPrice * paidTickets * 100) / 100 : 0;
+  const amountDue = reservation ? Math.round((reservation.total + protectionCost) * 100) / 100 : 0;
+  const refundDeadline = refundOffered ? new Date(startMs - refundCutoffHours * 3600_000) : null;
   const progress = Math.min(1, secondsLeft / Math.max(holdLength, 1));
 
   const handlePay = async () => {
@@ -336,6 +403,8 @@ export const CheckoutPage: React.FC = () => {
         reservationId: reservation.id,
         callbackUrl,
         ...(buyerPayload ? { buyer: buyerPayload } : {}),
+        refundProtection: refundOffered && refundProtection,
+        hostUpdates: Boolean(reservation.hostId) && hostUpdates,
       });
       const payload = res.data?.data || res.data;
       // Proves this browser started the guest checkout when Stripe sends the buyer back.
@@ -550,6 +619,37 @@ export const CheckoutPage: React.FC = () => {
           </div>
         </div>
 
+        {(refundOffered || reservation.hostId) && (
+          <section aria-label="Options" className="space-y-3">
+            {refundOffered && (
+              <ChoiceRow
+                checked={refundProtection}
+                onChange={setRefundProtection}
+                icon={<ShieldCheck className="h-4 w-4" />}
+                title="Make my tickets refundable"
+                aside={`+${formatMoney(refundProtectionPrice)}${paidTickets > 1 ? " each" : ""}`}
+                detail={
+                  <>
+                    Change of plans? Refund any ticket yourself, in full, until{" "}
+                    <span className="text-neutral-200">
+                      {refundDeadline!.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                    </span>
+                    . You get back the ticket price and service fee; the {formatMoney(refundProtectionPrice)} isn't refunded. Sending a ticket to a friend ends its refund.
+                  </>
+                }
+              />
+            )}
+            {reservation.hostId && (
+              <ChoiceRow
+                checked={hostUpdates}
+                onChange={setHostUpdates}
+                icon={<Bell className="h-4 w-4" />}
+                title={`Get updates about future parties from ${reservation.hostName || "this host"}`}
+                detail="We'll email you when they post a new party. Unsubscribe anytime from any of those emails."
+              />
+            )}
+          </section>
+        )}
         </div>
 
         {/* Summary */}
@@ -575,10 +675,18 @@ export const CheckoutPage: React.FC = () => {
                 {reservation.platformFee > 0 ? formatMoney(reservation.platformFee) : "None"}
               </span>
             </li>
+            {protectionCost > 0 && (
+              <li className="flex justify-between gap-3 text-neutral-300">
+                <span>
+                  Refundable ticket{paidTickets > 1 ? ` × ${paidTickets}` : ""}
+                </span>
+                <span className="tabular-nums text-white">{formatMoney(protectionCost)}</span>
+              </li>
+            )}
           </ul>
           <div className="mt-4 flex items-baseline justify-between">
             <span className="text-[13px] font-semibold text-neutral-300">Total</span>
-            <span className="font-serif text-4xl leading-none text-white">{formatMoney(reservation.total)}</span>
+            <span className="font-serif text-4xl leading-none text-white">{formatMoney(amountDue)}</span>
           </div>
 
           {checkoutError && (
@@ -605,13 +713,13 @@ export const CheckoutPage: React.FC = () => {
               <Lock className="h-4 w-4" />
               {isSubmitting
                 ? "Processing…"
-                : reservation.total === 0
+                : amountDue === 0
                   ? "Confirm free tickets"
-                  : `Pay ${formatMoney(reservation.total)}`}
+                  : `Pay ${formatMoney(amountDue)}`}
             </button>
           )}
           <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-500">
-            {reservation.total === 0 ? "No payment needed." : "Secure payment by Stripe. You'll come back here when it's done."}
+            {amountDue === 0 ? "No payment needed." : "Secure payment by Stripe. You'll come back here when it's done."}
             {isGuest && " Your tickets arrive by email right after."}
           </p>
         </aside>

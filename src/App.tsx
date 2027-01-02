@@ -82,6 +82,7 @@ const OrganizerMessagesPage = lazyPage(() => import("./features/messages/pages/O
 // Public pages
 const GuestTicketsPage = lazyPage(() => import("./features/guest/pages/GuestTicketsPage"));
 const FindTicketsPage = lazyPage(() => import("./features/guest/pages/FindTicketsPage"));
+const UnsubscribePage = lazyPage(() => import("./features/guest/pages/UnsubscribePage"));
 const HostProfilePage = lazyPage(() => import("./features/hosts/pages/HostProfilePage"));
 const PublicProfilePage = lazyPage(() => import("./features/hosts/pages/PublicProfilePage"));
 const HelpCenterPage = lazyPage(() => import("./features/support/pages/HelpCenterPage"));
@@ -278,6 +279,7 @@ export const App: React.FC = () => {
               <Route path="/sms-opt-in" element={<SmsOptInPage />} />
               <Route path="/help/contact" element={<ContactSupportPage />} />
               <Route path="/tickets/find" element={<FindTicketsPage />} />
+              <Route path="/updates/unsubscribe" element={<UnsubscribePage />} />
               <Route path="/t/:token" element={<GuestTicketsPage />} />
               <Route
                 path="/checkout"

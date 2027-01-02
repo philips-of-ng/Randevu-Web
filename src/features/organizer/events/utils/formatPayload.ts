@@ -73,5 +73,6 @@ export const formatEventPayload = (f: CreateEventFormData, now: Date = new Date(
       salesEnd: salesEnd.toISOString(),
     },
     ticketTiers,
+    ...(f.notifyPastBuyers ? { notifyPastBuyers: true } : {}),
   };
 };

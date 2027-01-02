@@ -293,7 +293,7 @@ export const CreateEventPage: React.FC = () => {
             {step === "tickets" && <TicketsStep key="tickets" form={form} update={update} errors={visibleErrors} stripeReady={stripeReady} />}
             {step === "team" && <DoorStaffStep key="team" form={form} update={update} />}
             {step === "review" && (
-              <ReviewStep key="review" form={form} errors={allErrors.tickets} issuesByStep={issuesByStep} goTo={goTo} />
+              <ReviewStep key="review" form={form} errors={allErrors.tickets} issuesByStep={issuesByStep} goTo={goTo} update={update} />
             )}
           </AnimatePresence>
 

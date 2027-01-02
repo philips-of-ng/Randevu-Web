@@ -11,6 +11,8 @@ export interface AccessOrder {
     buyer: { fullName: string; email: string };
     items: Array<{ tier: string; quantity: number; unitPrice: number; subtotal: number }>;
     platformFee?: number;
+    /** The refundable ticket option, included in totalAmount (0 without it). */
+    protectionFee: number;
     /** True when this page is a single ticket someone passed on. */
     received?: boolean;
   };
@@ -35,6 +37,11 @@ export interface AccessOrder {
     status: "VALID" | "USED" | "REFUNDED" | "CANCELLED" | string;
     tierName: string;
     checkedInAt?: string | null;
+    /** Refundable ticket option: whether it can be refunded now, until when, and for how much. */
+    canRefund?: boolean;
+    refundableUntil?: string | null;
+    refundAmount?: number;
+    refundedAt?: string | null;
   }>;
   /** Tickets from this order that the buyer sent to other people. */
   transferred: Array<{ id: string; tierName: string; to: string }>;
@@ -68,6 +75,7 @@ export function normalizeAccessOrder(raw: any): AccessOrder {
         subtotal: num(it.subtotal) || num(it.unitPrice) * (num(it.quantity) || 1),
       })),
       platformFee: o.platformFee !== undefined ? num(o.platformFee) : undefined,
+      protectionFee: num(o.protectionFee),
       received: Boolean(o.received),
     },
     event: {
@@ -92,6 +100,10 @@ export function normalizeAccessOrder(raw: any): AccessOrder {
       status: String(t.status || "VALID").toUpperCase(),
       tierName: t.tierName || t.ticketTier?.name || "Ticket",
       checkedInAt: t.checkedInAt || null,
+      canRefund: Boolean(t.canRefund),
+      refundableUntil: typeof t.refundableUntil === "string" ? t.refundableUntil : null,
+      refundAmount: typeof t.refundAmount === "number" ? t.refundAmount : undefined,
+      refundedAt: typeof t.refundedAt === "string" ? t.refundedAt : null,
     })),
     transferred: Array.isArray(body.transferred)
       ? body.transferred.map((t: any) => ({ id: String(t.id), tierName: t.tierName || "Ticket", to: String(t.to || "") }))

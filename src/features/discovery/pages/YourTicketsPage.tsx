@@ -3,9 +3,10 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { QRCodeSVG } from "qrcode.react";
-import { ChevronLeft, ChevronRight, CloudOff, Gift, RefreshCw, Send, Sun, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CloudOff, Gift, RefreshCw, RotateCcw, Send, ShieldCheck, Sun, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import TransferTicketModal from "@/features/launch/TransferTicketModal";
+import RefundTicketModal from "@/features/launch/RefundTicketModal";
 import MapsMenu from "@/components/ui/MapsMenu";
 import AppleWalletButton from "@/components/ui/AppleWalletButton";
 import { appleWalletUrl } from "@/features/guest/api";
@@ -66,6 +67,7 @@ const tierSummary = (tickets: WalletTicket[]) => {
 const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () => void; offline?: boolean }> = ({ group, startIndex, onClose, offline }) => {
   const [i, setI] = useState(startIndex);
   const [sending, setSending] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const [sent, setSent] = useState(false);
   const queryClient = useQueryClient();
   const ticket = group.tickets[i];
@@ -173,9 +175,21 @@ const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () 
                 {new Date(ticket.checkedInAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
               </p>
             ) : ticket.state === "ready" ? (
-              <p className="mt-1 text-[12px] text-black/60">Show this at the door. Staff can also type the code.</p>
+              <>
+                <p className="mt-1 text-[12px] text-black/60">Show this at the door. Staff can also type the code.</p>
+                {ticket.canRefund && ticket.refundableUntil && (
+                  <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                    <ShieldCheck className="h-3 w-3" /> Refundable until{" "}
+                    {new Date(ticket.refundableUntil).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                  </p>
+                )}
+              </>
             ) : (
-              <p className="mt-1 text-[12px] text-black/60">This ticket was refunded and can't be used.</p>
+              <p className="mt-1 text-[12px] text-black/60">
+                {ticket.refundedAt
+                  ? `You refunded this ticket${typeof ticket.refundAmount === "number" ? ` ($${ticket.refundAmount.toFixed(2)} back to your card)` : ""}. It can't be used.`
+                  : "This ticket was refunded and can't be used."}
+              </p>
             )}
           </div>
         </div>
@@ -220,6 +234,15 @@ const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () 
               <Send className="h-3.5 w-3.5" /> Send to a friend
             </button>
           )}
+          {ticket.canRefund && !offline && (
+            <button
+              type="button"
+              onClick={() => setRefunding(true)}
+              className="inline-flex cursor-pointer items-center gap-2 border border-white/15 bg-white/5 px-4 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-white transition hover:border-white/40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Refund ticket
+            </button>
+          )}
         </div>
       )}
       <div onClick={(e) => e.stopPropagation()}>
@@ -233,6 +256,13 @@ const PassViewer: React.FC<{ group: EventGroup; startIndex: number; onClose: () 
             setSent(true);
             queryClient.invalidateQueries({ queryKey: ["my-tickets"] });
           }}
+          ticket={ticket}
+          eventTitle={group.title}
+        />
+        <RefundTicketModal
+          open={refunding}
+          onClose={() => setRefunding(false)}
+          onDone={() => queryClient.invalidateQueries({ queryKey: ["my-tickets"] })}
           ticket={ticket}
           eventTitle={group.title}
         />

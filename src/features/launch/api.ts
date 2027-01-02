@@ -87,3 +87,26 @@ export const listDoorSales = async (eventId: string) =>
 export type PricePhaseInput = { label: string; price: number | string; endsAt?: string | null; endsAfterSold?: number | null };
 export const setPricePhases = async (eventId: string, tierId: string, pricePhases: PricePhaseInput[]) =>
   data<any>(await apiClient.put(`/events/${eventId}/tiers/${tierId}/price-phases`, { pricePhases }));
+
+/* ---------- Refundable tickets ---------- */
+
+export type RefundResult = { ticketId: string; status: "REFUNDED"; refundAmount: number };
+
+export const refundTicket = async (ticketId: string) => data<RefundResult>(await apiClient.post(`/tickets/${ticketId}/refund`));
+
+export const refundTicketWithLink = async (token: string, ticketId: string) =>
+  data<RefundResult>(await apiClient.post(`/orders/access/${encodeURIComponent(token)}/tickets/${ticketId}/refund`));
+
+/* ---------- Updates from a host to past buyers ---------- */
+
+export type PastBuyers = { subscribers: number; emailAvailable: boolean };
+
+export const getPastBuyers = async () => data<PastBuyers>(await apiClient.get("/organizer/past-buyers"));
+
+export const sendToPastBuyers = async (eventId: string) =>
+  data<{ recipients: number; sending: boolean }>(await apiClient.post(`/organizer/events/${eventId}/past-buyers`, {}));
+
+export const readUnsubscribe = async (token: string) =>
+  data<{ hostName: string; unsubscribed: boolean }>(await apiClient.get("/updates/unsubscribe", { params: { token } }));
+
+export const confirmUnsubscribe = async (token: string) => data<{ hostName: string }>(await apiClient.post("/updates/unsubscribe", { token }));
