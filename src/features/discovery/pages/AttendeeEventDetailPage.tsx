@@ -17,6 +17,8 @@ import CalendarMenu from "../components/ui/CalendarMenu";
 import SaveButton from "../components/ui/SaveButton";
 import PosterCard from "../components/ui/PosterCard";
 import Rail from "../components/ui/Rail";
+import HostBadge from "@/components/ui/HostBadge";
+import EventCommunity from "@/features/launch/EventCommunity";
 
 interface Tier {
   id: string;
@@ -28,7 +30,31 @@ interface Tier {
   maxPerOrder?: number;
   salesStart?: string;
   salesEnd?: string;
+  regularPrice?: number;
+  priceLabel?: string | null;
+  priceEndsAt?: string | null;
+  priceRemaining?: number | null;
+  nextPrice?: number | null;
 }
+
+/**
+ * What `n` tickets of a tier cost right now. An early bird capped by tickets sold only covers
+ * what's left of it; the rest are at the next price (the server prices it the same way).
+ */
+const tierCost = (tier: Tier, n: number) => {
+  if (n <= 0) return 0;
+  if (tier.priceLabel && typeof tier.priceRemaining === "number" && tier.nextPrice !== null && tier.nextPrice !== undefined && n > tier.priceRemaining) {
+    return tier.priceRemaining * tier.price + (n - tier.priceRemaining) * tier.nextPrice;
+  }
+  return n * tier.price;
+};
+
+const endsLabel = (iso: string) => {
+  const d = new Date(iso);
+  const days = (d.getTime() - Date.now()) / 86400000;
+  if (days < 1) return `until ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  return `until ${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`;
+};
 
 /** The API allows up to 10 per tier per reservation, and the tier's own per-order cap. */
 const maxFor = (tier: Tier) => Math.max(0, Math.min(tier.maxPerOrder ?? 5, tier.quantity, 10));
@@ -113,7 +139,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
 
   const selection = tiers.filter((t) => (qty[t.id] || 0) > 0);
   const totalQty = selection.reduce((n, t) => n + qty[t.id], 0);
-  const total = selection.reduce((sum, t) => sum + qty[t.id] * t.price, 0);
+  const total = selection.reduce((sum, t) => sum + tierCost(t, qty[t.id]), 0);
 
   const similar = useMemo(() => {
     if (!event) return [];
@@ -279,6 +305,7 @@ export const AttendeeEventDetailPage: React.FC = () => {
                 ) : (
                   <span className="font-semibold text-white">{event.organizerName}</span>
                 )}
+                <HostBadge level={(event.host as any)?.badgeLevel} compact className="ml-1.5 align-[-3px]" />
               </p>
             )}
 
@@ -383,7 +410,29 @@ export const AttendeeEventDetailPage: React.FC = () => {
                         <div className="relative flex min-w-[132px] flex-col items-end justify-between gap-4 border-l border-dashed border-white/15 p-5">
                           <span aria-hidden="true" className="absolute -left-[7px] -top-[7px] h-3.5 w-3.5 rounded-full bg-[#0b0b0c]" />
                           <span aria-hidden="true" className="absolute -bottom-[7px] -left-[7px] h-3.5 w-3.5 rounded-full bg-[#0b0b0c]" />
-                          <span className="font-serif text-2xl text-white">{formatMoney(tier.price)}</span>
+                          <div className="text-right">
+                            {tier.priceLabel && (
+                              <span className="mb-1 inline-block bg-amber-300 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-black">
+                                {tier.priceLabel}
+                              </span>
+                            )}
+                            <div className="flex items-baseline justify-end gap-2">
+                              {tier.priceLabel && typeof tier.regularPrice === "number" && tier.regularPrice > tier.price && (
+                                <span className="text-[13px] text-neutral-500 line-through">{formatMoney(tier.regularPrice)}</span>
+                              )}
+                              <span className="font-serif text-2xl text-white">{formatMoney(tier.price)}</span>
+                            </div>
+                            {tier.priceLabel && (
+                              <p className="mt-0.5 text-[11px] leading-snug text-amber-200/80">
+                                {typeof tier.priceRemaining === "number"
+                                  ? `${tier.priceRemaining} left at this price`
+                                  : tier.priceEndsAt
+                                    ? endsLabel(tier.priceEndsAt)
+                                    : ""}
+                                {typeof tier.nextPrice === "number" ? ` · then ${formatMoney(tier.nextPrice)}` : ""}
+                              </p>
+                            )}
+                          </div>
                           {buyable ? (
                             <div className="flex items-center border border-white/20" role="group" aria-label={`${tier.title} quantity`}>
                               <button
@@ -434,7 +483,10 @@ export const AttendeeEventDetailPage: React.FC = () => {
                   <Link to={hostLink} className="group flex items-center gap-4">
                     <Avatar name={event.host.displayName} src={event.host.avatarUrl} size={56} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-serif text-2xl text-white group-hover:underline">{event.host.displayName}</p>
+                      <p className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-serif text-2xl text-white group-hover:underline">{event.host.displayName}</span>
+                      </p>
+                      <HostBadge level={(event.host as any).badgeLevel} className="mt-1" />
                       {event.host.username && <p className="text-[12px] text-neutral-500">@{event.host.username}</p>}
                     </div>
                     <ArrowRight className="h-5 w-5 shrink-0 text-neutral-500 transition group-hover:translate-x-0.5 group-hover:text-white" />
@@ -481,6 +533,9 @@ export const AttendeeEventDetailPage: React.FC = () => {
                 )}
               </section>
             )}
+
+            {/* Photos and reviews, once the event has started (or has any) */}
+            {event.id && <EventCommunity eventId={event.id} startDate={event.startDate} />}
           </div>
         </div>
       </div>

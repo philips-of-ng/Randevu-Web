@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from "react";
+import HostBadge from "@/components/ui/HostBadge";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { Clock, MapPin } from "lucide-react";
@@ -170,7 +171,10 @@ export const HostCard: React.FC<{ host: NonNullable<PublicEvent["host"]>; count:
             <Avatar name={host.displayName} src={host.avatarUrl} size={84} />
           </span>
         </span>
-        <span className="mt-3 line-clamp-2 text-[13px] font-semibold leading-tight text-white group-hover:underline">{host.displayName}</span>
+        <span className="mt-3 inline-flex max-w-full items-center justify-center gap-1">
+          <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-white group-hover:underline">{host.displayName}</span>
+          <HostBadge level={(host as { badgeLevel?: string }).badgeLevel} compact className="[&>svg]:h-3.5 [&>svg]:w-3.5" />
+        </span>
         <span className="mt-0.5 text-[12px] text-neutral-400">
           {count} upcoming
         </span>

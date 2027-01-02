@@ -22,7 +22,14 @@ import {
   Trash2,
   Mail,
   ScanLine,
+  Megaphone,
+  Tag,
+  ShieldAlert,
 } from "lucide-react";
+import MessageGuestsModal from "@/features/launch/MessageGuestsModal";
+import PastBuyersModal from "@/features/launch/PastBuyersModal";
+import PricePhasesModal, { type TierPhase } from "@/features/launch/PricePhasesModal";
+import { DoorSalesSection } from "@/features/launch/DoorSales";
 import { apiClient } from "@/lib/api-client";
 import { buildGateLink } from "@/lib/gate-session";
 import { getTierSaleStatus } from "@/features/discovery/utils/normalizeEvent";
@@ -44,6 +51,10 @@ interface TicketTier {
   available: number;
   salesStart?: string;
   salesEnd?: string;
+  /** The price without any early bird; `price` is what buyers pay right now. */
+  regularPrice: number;
+  priceLabel: string | null;
+  phases: TierPhase[];
 }
 
 interface Guest {
@@ -62,11 +73,13 @@ interface EventAnalytics {
   totalOrders?: number;
   totalTicketsSold?: number;
   totalCheckedIn?: number;
+  tierBreakdown?: Array<{ tierId: string; revenue: number }>;
 }
 
 
-type Lifecycle = "live" | "draft" | "past" | "cancelled";
+type Lifecycle = "live" | "draft" | "past" | "cancelled" | "taken-down";
 const STATUS_STYLE: Record<Lifecycle, { label: string; cls: string }> = {
+  "taken-down": { label: "Taken down", cls: "bg-[#E8202A] text-white" },
   live: { label: "Live", cls: "bg-emerald-400 text-black" },
   draft: { label: "Draft", cls: "bg-amber-300 text-black" },
   past: { label: "Ended", cls: "bg-neutral-700 text-neutral-200" },
@@ -128,6 +141,18 @@ function normalizeTier(t: any, idx: number): TicketTier {
     available,
     salesStart: t.salesStart || undefined,
     salesEnd: t.salesEnd || undefined,
+    regularPrice: typeof t.regularPrice === "number" ? t.regularPrice : typeof t.price === "number" ? t.price : parseFloat(t.price) || 0,
+    priceLabel: typeof t.priceLabel === "string" ? t.priceLabel : null,
+    phases: Array.isArray(t.pricePhases)
+      ? t.pricePhases.map((p: any) => ({
+          id: p.id,
+          label: String(p.label || ""),
+          price: Number(p.price) || 0,
+          endsAt: p.endsAt || null,
+          endsAfterSold: typeof p.endsAfterSold === "number" ? p.endsAfterSold : null,
+          ended: Boolean(p.ended),
+        }))
+      : [],
   };
 }
 
@@ -176,12 +201,17 @@ export const EventDetailsPage: React.FC = () => {
     salesEnd: "",
   });
   const [tierError, setTierError] = useState<string | null>(null);
+  const [messaging, setMessaging] = useState(false);
+  const [toPastBuyers, setToPastBuyers] = useState(false);
+  const [sentToPastBuyers, setSentToPastBuyers] = useState(false);
+  const [phaseTierId, setPhaseTierId] = useState<string | null>(null);
   const [savingTier, setSavingTier] = useState(false);
 
-  const fetchEventCommandCenter = useCallback(async () => {
+  const fetchEventCommandCenter = useCallback(async (opts?: { silent?: boolean }) => {
     if (!eventId) return;
+    const silent = Boolean(opts && (opts as { silent?: boolean }).silent === true);
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
       setError(null);
 
       const eventRes = await apiClient.get(`/events/${eventId}`);
@@ -211,13 +241,15 @@ export const EventDetailsPage: React.FC = () => {
       setAnalytics(fetchedAnalytics);
       setGuests(Array.isArray(rawGuests) ? rawGuests : []);
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message || "Could not load this event. Check your connection and try again."
-      );
+      // A background refresh that fails keeps what's on screen.
+      if (!silent) {
+        setError(err?.response?.data?.message || "Could not load this event. Check your connection and try again.");
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [eventId]);
+  const refreshQuietly = useCallback(() => fetchEventCommandCenter({ silent: true }), [fetchEventCommandCenter]);
 
   useEffect(() => {
     fetchEventCommandCenter();
@@ -405,7 +437,7 @@ export const EventDetailsPage: React.FC = () => {
         <div className="mt-6 flex gap-2">
           <button
             type="button"
-            onClick={fetchEventCommandCenter}
+            onClick={() => fetchEventCommandCenter()}
             className="bg-white px-5 py-3 text-[13px] font-bold text-black transition-colors hover:bg-[#E8202A] hover:text-white"
           >
             Try again
@@ -429,7 +461,9 @@ export const EventDetailsPage: React.FC = () => {
   const lifecycle: Lifecycle =
     status === "CANCELLED"
       ? "cancelled"
-      : status === "DRAFT"
+      : status === "TAKEN_DOWN"
+        ? "taken-down"
+        : status === "DRAFT"
         ? "draft"
         : status === "COMPLETED" || (endAt && endAt < new Date())
           ? "past"
@@ -498,6 +532,8 @@ export const EventDetailsPage: React.FC = () => {
     ...(canDelete ? [{ key: "del", label: "Delete event", icon: <Trash2 className={icon} />, onClick: () => setModal("delete"), danger: true }] : []),
   ];
 
+  const phaseTier = phaseTierId ? tiers.find((t) => t.id === phaseTierId) : undefined;
+
   const guestTabs = [
     { id: "all", label: "Everyone", count: guestList.length },
     { id: "checked-in", label: "Checked in", count: checkedInCount },
@@ -561,6 +597,23 @@ export const EventDetailsPage: React.FC = () => {
             </p>
           )}
 
+          {lifecycle === "taken-down" && (
+            <div className="mt-6 flex items-start gap-3 border border-[#E8202A]/40 bg-[#E8202A]/[0.07] px-4 py-3">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#ff4d55]" />
+              <div className="text-[13px] leading-relaxed text-neutral-200">
+                <p className="font-semibold text-white">Randevu took this event down, so it's hidden and not selling tickets.</p>
+                {eventData.takedownReason && <p className="mt-1 text-neutral-300">Reason: {eventData.takedownReason}</p>}
+                <p className="mt-1 text-neutral-400">
+                  Existing tickets still work. If you think this is a mistake,{" "}
+                  <Link to="/help/contact" state={{ category: "OTHER", eventId }} className="font-semibold text-white underline underline-offset-4">
+                    contact support
+                  </Link>
+                  .
+                </p>
+              </div>
+            </div>
+          )}
+
           {lifecycle === "draft" && (
             <div className="mt-6 flex flex-wrap items-center gap-3 border border-amber-300/30 bg-amber-300/[0.06] px-4 py-3">
               <EyeOff className="h-4 w-4 shrink-0 text-amber-300" />
@@ -612,6 +665,26 @@ export const EventDetailsPage: React.FC = () => {
               <ScanLine className="h-4 w-4" />
               Scan tickets
             </button>
+            {(lifecycle === "live" || lifecycle === "past") && (
+              <button
+                type="button"
+                onClick={() => setMessaging(true)}
+                className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
+              >
+                <Megaphone className="h-4 w-4" />
+                Message guests
+              </button>
+            )}
+            {lifecycle === "live" && !eventData?.pastBuyersNotifiedAt && !sentToPastBuyers && (
+              <button
+                type="button"
+                onClick={() => setToPastBuyers(true)}
+                className="inline-flex items-center gap-2 border border-white/15 px-4 py-3 text-[13px] font-bold text-white transition-colors hover:border-white/40"
+              >
+                <Mail className="h-4 w-4" />
+                Send to past buyers
+              </button>
+            )}
             <div className="relative">
               <button
                 type="button"
@@ -690,7 +763,7 @@ export const EventDetailsPage: React.FC = () => {
             <p className={label}>Tickets</p>
             <h2 className="mt-1 font-serif text-3xl leading-none text-white">Ticket types</h2>
           </div>
-          {lifecycle !== "cancelled" && lifecycle !== "past" && (
+          {editable && (
             <button
               type="button"
               onClick={openTierModal}
@@ -730,10 +803,32 @@ export const EventDetailsPage: React.FC = () => {
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-semibold text-white">{tier.title}</p>
                     <p className={`mt-0.5 text-[12px] font-semibold ${saleLabel.c}`}>{saleLabel.t}</p>
+                    {editable && tier.regularPrice > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setPhaseTierId(tier.id)}
+                        className="mt-1.5 inline-flex cursor-pointer items-center gap-1 text-[12px] font-semibold text-neutral-400 transition hover:text-white"
+                      >
+                        <Tag className="h-3 w-3" />
+                        {tier.phases.length
+                          ? `${tier.phases.length} early bird ${tier.phases.length === 1 ? "price" : "prices"} · Edit`
+                          : "Add early bird prices"}
+                      </button>
+                    )}
                   </div>
-                  <p className="text-[15px] font-semibold tabular-nums text-white">
-                    {tier.price > 0 ? money(tier.price) : "Free"}
-                  </p>
+                  <div>
+                    <p className="text-[15px] font-semibold tabular-nums text-white">
+                      {tier.price > 0 ? money(tier.price) : "Free"}
+                    </p>
+                    {tier.priceLabel && (
+                      <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-300">
+                        {tier.priceLabel}
+                        {tier.regularPrice !== tier.price && (
+                          <span className="ml-1 font-semibold normal-case tracking-normal text-neutral-500 line-through">{money(tier.regularPrice)}</span>
+                        )}
+                      </p>
+                    )}
+                  </div>
                   <div>
                     <div className="flex justify-between text-[12px] tabular-nums text-neutral-400">
                       <span>
@@ -746,7 +841,9 @@ export const EventDetailsPage: React.FC = () => {
                     </div>
                   </div>
                   <p className="text-[13px] font-semibold tabular-nums text-neutral-300 sm:text-right">
-                    {money(tier.sold * tier.price)}
+                    {money(
+                      analytics?.tierBreakdown?.find((b) => b.tierId === tier.id)?.revenue ?? tier.sold * tier.regularPrice
+                    )}
                   </p>
                 </li>
               );
@@ -762,6 +859,15 @@ export const EventDetailsPage: React.FC = () => {
           initialReveals={wizardHandoff.doorStaffPins}
           initialError={wizardHandoff.doorStaffError}
           disabled={lifecycle === "cancelled"}
+        />
+      )}
+
+      {eventId && (
+        <DoorSalesSection
+          eventId={eventId}
+          canSell={lifecycle === "live"}
+          tiers={tiers.map((t) => ({ id: t.id, title: t.title, price: t.price, available: t.available }))}
+          onSold={refreshQuietly}
         />
       )}
 
@@ -1091,6 +1197,36 @@ export const EventDetailsPage: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      {eventId && (
+        <>
+        <MessageGuestsModal open={messaging} onClose={() => setMessaging(false)} eventId={eventId} eventTitle={eventData?.title} />
+        <PastBuyersModal
+          open={toPastBuyers}
+          onClose={() => setToPastBuyers(false)}
+          onSent={() => setSentToPastBuyers(true)}
+          eventId={eventId}
+          eventTitle={eventData?.title}
+        />
+        </>
+      )}
+      {eventId && phaseTier && (
+        <PricePhasesModal
+          open={Boolean(phaseTierId)}
+          onClose={() => setPhaseTierId(null)}
+          onSaved={refreshQuietly}
+          eventId={eventId}
+          tier={{
+            id: phaseTier.id,
+            title: phaseTier.title,
+            regularPrice: phaseTier.regularPrice,
+            quantity: phaseTier.quantity,
+            sold: phaseTier.sold,
+            salesStart: phaseTier.salesStart,
+            salesEnd: phaseTier.salesEnd,
+            phases: phaseTier.phases,
+          }}
+        />
+      )}
     </motion.div>
   );
 };

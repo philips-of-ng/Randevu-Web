@@ -146,3 +146,74 @@ export const adminListEvents = (params: { q?: string; status?: string; organizer
 /** GET /admin/orders. q matches buyer, event title, or an exact order / pi_ / cs_ id. */
 export const adminListOrders = (params: { q?: string; status?: string; eventId?: string; page?: number; limit?: number }) =>
   adminPage<AdminOrder>("/admin/orders", params);
+
+/* ---------- Hosts: badges and moderation ---------- */
+
+export type BadgeLevel = "NONE" | "VERIFIED" | "TRUSTED" | "TOP";
+export interface HostStats {
+  pastEvents: number;
+  upcomingEvents: number;
+  cancelledEvents: number;
+  ticketsSold: number;
+  checkedIn: number;
+  refundedTickets: number;
+  reviewCount: number;
+  averageRating: number | null;
+  followers: number;
+}
+export interface ModerationEntry {
+  id: string;
+  action: string;
+  reason: string | null;
+  createdAt: string;
+  admin: { id: string; name: string; email: string } | null;
+}
+export interface AdminHost {
+  id: string;
+  fullName: string;
+  businessName: string | null;
+  username: string | null;
+  email: string;
+  avatarUrl: string | null;
+  phoneNumber?: string | null;
+  isVerified: string;
+  badgeLevel: BadgeLevel;
+  badgeUpdatedAt: string | null;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  createdAt: string;
+  stripeAdded?: boolean;
+  displayName: string;
+  suggestedBadge: BadgeLevel;
+  stats: HostStats;
+  history?: ModerationEntry[];
+  events?: Array<{ id: string; title: string; status: string; startDate: string; city: string | null; takedownReason: string | null }>;
+}
+
+/** GET /admin/hosts */
+export const adminListHosts = (params: { q?: string; badge?: BadgeLevel; state?: "active" | "suspended" | "unverified"; page?: number; limit?: number }) =>
+  adminPage<AdminHost>("/admin/hosts", params);
+export async function adminGetHost(id: string): Promise<AdminHost> {
+  return pickData<AdminHost>(await apiClient.get(`/admin/hosts/${encodeURIComponent(id)}`));
+}
+export async function adminSetBadge(hostId: string, level: BadgeLevel, reason?: string) {
+  return pickData<Record<string, unknown>>(await apiClient.patch(`/admin/hosts/${encodeURIComponent(hostId)}/badge`, { level, ...(reason ? { reason } : {}) }));
+}
+export async function adminSuspendUser(userId: string, reason: string) {
+  return pickData<Record<string, unknown>>(await apiClient.post(`/admin/users/${encodeURIComponent(userId)}/suspend`, { reason }));
+}
+export async function adminUnsuspendUser(userId: string, reason?: string) {
+  return pickData<Record<string, unknown>>(await apiClient.post(`/admin/users/${encodeURIComponent(userId)}/unsuspend`, reason ? { reason } : {}));
+}
+export async function adminTakeDownEvent(eventId: string, reason: string) {
+  return pickData<Record<string, unknown>>(await apiClient.post(`/admin/events/${encodeURIComponent(eventId)}/takedown`, { reason }));
+}
+export async function adminRestoreEvent(eventId: string, reason?: string) {
+  return pickData<Record<string, unknown>>(await apiClient.post(`/admin/events/${encodeURIComponent(eventId)}/restore`, reason ? { reason } : {}));
+}
+export async function adminCancelEvent(eventId: string, reason: string) {
+  return pickData<Record<string, unknown>>(await apiClient.post(`/admin/events/${encodeURIComponent(eventId)}/cancel`, { reason }));
+}
+export async function adminEventHistory(eventId: string): Promise<ModerationEntry[]> {
+  return pickList<ModerationEntry>(await apiClient.get(`/admin/events/${encodeURIComponent(eventId)}/history`));
+}

@@ -1,6 +1,6 @@
 ﻿import React from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { BarChart3, CalendarDays, LayoutDashboard, LogOut, Menu, QrCode, Shield, Users, X, LifeBuoy } from "lucide-react";
+import { BadgeCheck, BarChart3, CalendarDays, LayoutDashboard, LogOut, Menu, QrCode, Shield, Users, X, LifeBuoy } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { adminPath, ADMIN_LOGIN_PATH } from "../routes/adminPaths";
 import Logo from "@/components/ui/Logo";
@@ -11,6 +11,7 @@ const items = [
   { label: "Orders", to: adminPath("orders"), icon: Shield },
   { label: "Tickets / Check-in", to: adminPath("tickets"), icon: QrCode },
   { label: "Organizers & KYC", to: adminPath("organizers"), icon: Users },
+  { label: "Hosts & badges", to: adminPath("hosts"), icon: BadgeCheck },
   { label: "Analytics", to: adminPath("analytics"), icon: BarChart3 },
   { label: "Support", to: adminPath("support"), icon: LifeBuoy },
 ];

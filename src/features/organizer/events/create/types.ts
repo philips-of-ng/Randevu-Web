@@ -45,6 +45,13 @@ export interface TicketTierDraft {
   salesStartTime: string;
   salesEndDate: string;
   salesEndTime: string;
+  /** A lower starting price that ends after some tickets sell, or on a date. */
+  earlyBird?: boolean;
+  earlyBirdPrice?: string;
+  earlyBirdEnd?: "sold" | "date";
+  earlyBirdCount?: string;
+  earlyBirdDate?: string;
+  earlyBirdTime?: string;
 }
 
 export interface CreateEventFormData {
@@ -78,6 +85,9 @@ export interface CreateEventFormData {
 
   // Door staff
   collaborators: CollaboratorItem[];
+
+  /** Email this party to past buyers who asked for this host's updates (optional on old drafts). */
+  notifyPastBuyers?: boolean;
 }
 
 export type FieldErrors = Partial<Record<string, string>>;

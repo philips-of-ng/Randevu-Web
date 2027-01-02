@@ -51,6 +51,7 @@ const AdminLayout = lazyPage(() => import("./features/admin/layouts/AdminLayout"
 const AdminLoginPage = lazyPage(() => import("./features/admin/pages/AdminLoginPage"));
 const AdminAnalyticsPage = lazyPage(() => import("./features/admin/pages/AnalyticsPage"));
 const AdminEventsPage = lazyPage(() => import("./features/admin/pages/EventsPage"));
+const AdminHostsPage = lazyPage(() => import("./features/admin/pages/HostsPage"));
 const AdminOrdersPage = lazyPage(() => import("./features/admin/pages/OrdersPage"));
 const AdminOrganizersKycPage = lazyPage(() => import("./features/admin/pages/OrganizersKycPage"));
 const AdminOverviewPage = lazyPage(() => import("./features/admin/pages/OverviewPage"));
@@ -81,6 +82,7 @@ const OrganizerMessagesPage = lazyPage(() => import("./features/messages/pages/O
 // Public pages
 const GuestTicketsPage = lazyPage(() => import("./features/guest/pages/GuestTicketsPage"));
 const FindTicketsPage = lazyPage(() => import("./features/guest/pages/FindTicketsPage"));
+const UnsubscribePage = lazyPage(() => import("./features/guest/pages/UnsubscribePage"));
 const HostProfilePage = lazyPage(() => import("./features/hosts/pages/HostProfilePage"));
 const PublicProfilePage = lazyPage(() => import("./features/hosts/pages/PublicProfilePage"));
 const HelpCenterPage = lazyPage(() => import("./features/support/pages/HelpCenterPage"));
@@ -277,6 +279,7 @@ export const App: React.FC = () => {
               <Route path="/sms-opt-in" element={<SmsOptInPage />} />
               <Route path="/help/contact" element={<ContactSupportPage />} />
               <Route path="/tickets/find" element={<FindTicketsPage />} />
+              <Route path="/updates/unsubscribe" element={<UnsubscribePage />} />
               <Route path="/t/:token" element={<GuestTicketsPage />} />
               <Route
                 path="/checkout"
@@ -454,6 +457,7 @@ export const App: React.FC = () => {
                 <Route index element={<Navigate to="overview" replace />} />
                 <Route path="overview" element={<AdminOverviewPage />} />
                 <Route path="events" element={<AdminEventsPage />} />
+                <Route path="hosts" element={<AdminHostsPage />} />
                 <Route path="orders" element={<AdminOrdersPage />} />
                 <Route path="tickets" element={<AdminTicketsPage />} />
                 <Route path="organizers" element={<AdminOrganizersKycPage />} />

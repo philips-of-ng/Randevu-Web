@@ -18,6 +18,10 @@ export interface HostProfile {
   upcomingEvents: PublicEvent[];
   pastEventsCount: number;
   joinedAt?: string;
+  /** Trust badge: NONE, VERIFIED, TRUSTED or TOP. */
+  badgeLevel: string;
+  averageRating: number | null;
+  reviewCount: number;
 }
 
 export interface MemberProfile {
@@ -48,6 +52,9 @@ export function normalizeHost(raw: any): HostProfile {
     upcomingEvents: (Array.isArray(h.upcomingEvents) ? h.upcomingEvents : []).map(normalizeBackendEvent),
     pastEventsCount: Number(h.pastEventsCount) || 0,
     joinedAt: h.createdAt || h.joinedAt,
+    badgeLevel: typeof h.badgeLevel === "string" ? h.badgeLevel : h.badge?.level || "NONE",
+    averageRating: typeof h.averageRating === "number" ? h.averageRating : null,
+    reviewCount: Number(h.reviewCount) || 0,
   };
 }
 
